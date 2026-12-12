@@ -525,10 +525,11 @@ fun <T> ExpressiveLiquidGlassPillSelector(
                 CircleShape
             )
     ) {
+        val useScroll = scrollable && items.size > 3
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (scrollable) Modifier.horizontalScroll(scrollState) else Modifier)
+                .then(if (useScroll) Modifier.horizontalScroll(scrollState) else Modifier)
                 .padding(horizontal = 5.dp),
             contentAlignment = Alignment.CenterStart
         ) {
@@ -544,7 +545,7 @@ fun <T> ExpressiveLiquidGlassPillSelector(
             }
 
             Row(
-                modifier = if (scrollable) Modifier.fillMaxHeight() else Modifier.fillMaxSize(),
+                modifier = if (useScroll) Modifier.fillMaxHeight() else Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -559,7 +560,7 @@ fun <T> ExpressiveLiquidGlassPillSelector(
                     val hasDot = showIndicatorDot?.invoke(item) == true
 
                     Box(
-                        modifier = (if (scrollable) Modifier else Modifier.weight(1f))
+                        modifier = (if (useScroll) Modifier else Modifier.weight(1f))
                             .height(40.dp)
                             .onGloballyPositioned { coords ->
                                 val next = coords.positionInParent().x to coords.size.width.toFloat()
@@ -572,7 +573,7 @@ fun <T> ExpressiveLiquidGlassPillSelector(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onItemSelected(item)
                             }
-                            .padding(horizontal = if (scrollable) 14.dp else 8.dp),
+                            .padding(horizontal = if (useScroll) 14.dp else 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(

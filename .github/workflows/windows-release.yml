@@ -64,7 +64,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           $portableDir = "composeApp\build\compose\binaries\main-release\app\MeshExpressive"
           if (Test-Path $portableDir) {
-            Compress-Archive -Path "$portableDir\*" -DestinationPath "dist\MeshExpressive-2.9.7-windows-portable.zip" -Force
+            Compress-Archive -Path "$portableDir\*" -DestinationPath "dist\MeshExpressive-3.0.0-windows-portable.zip" -Force
           } else {
             throw "Portable directory not found: $portableDir"
           }
@@ -76,7 +76,7 @@ jobs:
       - name: Upload Windows Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: MeshExpressive-2.9.7-windows
+          name: MeshExpressive-3.0.0-windows
           path: dist/*
 
       - name: Upload to GitHub Release

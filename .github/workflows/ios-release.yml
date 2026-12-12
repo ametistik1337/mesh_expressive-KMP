@@ -14,7 +14,7 @@ on:
 jobs:
   build-ipa:
     runs-on: macos-15-intel
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       contents: write
 
