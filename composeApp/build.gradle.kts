@@ -94,7 +94,7 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 45
-        versionName = "3.1.0"
+        versionName = "3.0.1"
     }
     packaging {
         resources {
@@ -138,7 +138,7 @@ compose.desktop {
             }
             targetFormats(*formats.toTypedArray())
             packageName = "MeshExpressive"
-            packageVersion = "3.1.0"
+            packageVersion = "3.0.1"
             description = "Дневник МЭШ Expressive"
             vendor = "Mesh Expressive"
 
