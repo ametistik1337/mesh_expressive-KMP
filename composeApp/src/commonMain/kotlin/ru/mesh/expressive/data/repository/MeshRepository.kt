@@ -123,9 +123,16 @@ internal fun partitionTestAndFileMaterials(
     tests: List<LessonMaterialItem>
 ): Pair<List<LessonMaterialItem>, List<LessonMaterialItem>> {
     val normalizedFiles = mutableListOf<LessonMaterialItem>()
-    val normalizedTests = tests.map { if (it.isFile) it.copy(isFile = false) else it }.toMutableList()
+    val normalizedTests = mutableListOf<LessonMaterialItem>()
+    tests.forEach { item ->
+        if (item.isLessonMaterial) {
+            normalizedFiles.add(if (item.isFile) item else item.copy(isFile = true))
+        } else {
+            normalizedTests.add(if (item.isFile) item.copy(isFile = false) else item)
+        }
+    }
     files.forEach { item ->
-        if (isExplicitDigitalTest(type = null, typeName = item.typeName)) {
+        if (!item.isLessonMaterial && isExplicitDigitalTest(type = null, typeName = item.typeName)) {
             normalizedTests.add(item.copy(isFile = false))
         } else {
             normalizedFiles.add(item)
@@ -150,20 +157,27 @@ internal fun isDigitalTestMaterial(
     title: String,
     actionId: Int? = null
 ): Boolean {
-    if (isExplicitDigitalTest(type, typeName, actionId)) return true
+    // Материалы из details.additional_materials (purpose = "for_lesson") относятся к самому уроку,
+    // а не к домашнему заданию — официальный клиент не считает их прикреплёнными тестами ЦДЗ.
+    if (!isHomeworkMaterial) return false
 
     val mode = selectedMode.orEmpty().trim().lowercase()
     if (mode == "homework_creation") return false
+    if (isExplicitDigitalTest(type, typeName, actionId)) return true
+
     if (type in LESSON_SCENARIO_MATERIAL_TYPES) return false
     if (actionName.contains("изучить")) return false
-
-    if (!isHomeworkMaterial) return false
-    if (mode == "learn") return false
     if (mode == "execute") return true
 
-    return title.contains("тест") ||
+    val hasActionOrTestHint = title.contains("тест") ||
+        typeName.contains("тест") ||
+        typeName.contains("цифровой учитель") ||
         actionName.contains("пройти") ||
         actionName.contains("выполнить")
+    if (hasActionOrTestHint) return true
+
+    if (mode == "learn") return false
+    return false
 }
 
 internal fun parseHomeworkMaterialsAmount(
@@ -5575,7 +5589,8 @@ class MeshRepository(val sessionManager: SessionManager) {
                                     title = cleanTitle,
                                     typeName = cleanTypeName,
                                     url = directFileUrl,
-                                    isFile = true
+                                    isFile = true,
+                                    isLessonMaterial = !isHw
                                 )
                             )
                         }
@@ -5673,7 +5688,8 @@ class MeshRepository(val sessionManager: SessionManager) {
                                         title = matTitle,
                                         typeName = matTypeName,
                                         url = fileUrl,
-                                        isFile = true
+                                        isFile = true,
+                                        isLessonMaterial = !isHw
                                     )
                                 )
                             }

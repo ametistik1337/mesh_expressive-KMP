@@ -782,20 +782,24 @@ class GosuslugiApiService(
     private val userAgent = "mp_gosuslugi_android_school/5.3.0.486"
     private val dynamicCookies = LinkedHashMap<String, String>()
 
+    fun clearCookies() {
+        dynamicCookies.clear()
+    }
+
     private suspend inline fun <reified T> epguRequest(
         method: HttpMethod,
         path: String,
         queryParams: List<Pair<String, String?>> = emptyList(),
         bodyObj: Any? = null
     ): ApiResponse<T> {
-        val userId = sessionManager.epguUserId.orEmpty()
-        val sessionId = sessionManager.epguSessionId.orEmpty()
-        val accessToken = sessionManager.epguAccessToken.orEmpty()
+        val userId = sessionManager.epguUserId?.trim().orEmpty()
+        val sessionId = sessionManager.epguSessionId?.trim().orEmpty()
+        val accessToken = sessionManager.epguAccessToken?.trim().orEmpty()
 
         val cookieMap = LinkedHashMap<String, String>(dynamicCookies)
-        if (userId.isNotBlank()) cookieMap["u"] = userId
-        if (sessionId.isNotBlank()) cookieMap["sp_session"] = sessionId
-        if (accessToken.isNotBlank()) cookieMap["acc_t"] = accessToken
+        if (userId.isNotBlank()) cookieMap["u"] = userId else cookieMap.remove("u")
+        if (sessionId.isNotBlank()) cookieMap["sp_session"] = sessionId else cookieMap.remove("sp_session")
+        if (accessToken.isNotBlank()) cookieMap["acc_t"] = accessToken else cookieMap.remove("acc_t")
 
         val url = buildString {
             append(baseUrl).append(path.trimStart('/'))
@@ -828,8 +832,9 @@ class GosuslugiApiService(
                 val eqIdx = pair.indexOf('=')
                 if (eqIdx > 0) {
                     val cName = pair.substring(0, eqIdx).trim()
-                    val cVal = pair.substring(eqIdx + 1).trim()
-                    if (cName.isNotEmpty() && cVal.isNotEmpty()) {
+                    val cVal = pair.substring(eqIdx + 1).trim().removeSurrounding("\"")
+                    val isDeleted = cVal.isEmpty() || cVal.equals("deleted", ignoreCase = true) || cVal.equals("null", ignoreCase = true)
+                    if (cName.isNotEmpty() && cName != "sp_session" && cName != "acc_t" && !isDeleted) {
                         dynamicCookies[cName] = cVal
                     }
                 }

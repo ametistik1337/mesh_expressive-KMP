@@ -182,6 +182,9 @@ class MeshMainViewModel(
     private val _hapticFeedbackEnabled = MutableStateFlow(sessionManager.hapticFeedbackEnabled)
     val hapticFeedbackEnabled: StateFlow<Boolean> = _hapticFeedbackEnabled.asStateFlow()
 
+    private val _privacyMode = MutableStateFlow(sessionManager.privacyModeConfig)
+    val privacyMode: StateFlow<ru.mesh.expressive.data.model.PrivacyModeConfig> = _privacyMode.asStateFlow()
+
     private val gitHubUpdateManager = GitHubUpdateManager()
 
     private val moskvenokRepository: MoskvenokRepository by lazy {
@@ -1766,6 +1769,31 @@ class MeshMainViewModel(
         _wallpaperBlur.value = clamped
     }
 
+    private fun updatePrivacyMode(transform: (ru.mesh.expressive.data.model.PrivacyModeConfig) -> ru.mesh.expressive.data.model.PrivacyModeConfig) {
+        val next = transform(_privacyMode.value)
+        sessionManager.privacyModeConfig = next
+        _privacyMode.value = next
+    }
+
+    fun setPrivacyModeEnabled(enabled: Boolean) {
+        updatePrivacyMode { it.withEnabled(enabled) }
+    }
+
+    fun disablePrivacyMode() {
+        updatePrivacyMode { it.withEnabled(false) }
+    }
+
+    fun setPrivacyCategory(
+        category: ru.mesh.expressive.data.model.PrivacyMaskCategory,
+        hidden: Boolean
+    ) {
+        updatePrivacyMode { it.withCategory(category, hidden) }
+    }
+
+    fun applyPrivacyPreset(preset: ru.mesh.expressive.data.model.PrivacyPreset) {
+        updatePrivacyMode { it.withPreset(preset) }
+    }
+
     fun toggleTranslucentCards(enabled: Boolean) {
         sessionManager.isTranslucentCards = enabled
         _isTranslucentCards.value = enabled
@@ -2849,7 +2877,12 @@ class MeshMainViewModel(
                         val detailed = repository.fetchLessonDetails(lessonId)
                         if (detailed != null) {
                             fetchedFromServer = true
-                            resolvedFiles = detailed.fileMaterials
+                            resolvedFiles = detailed.fileMaterials.filterNot { mat ->
+                                mat.isLessonMaterial && ru.mesh.expressive.data.repository.isExplicitDigitalTest(
+                                    type = null,
+                                    typeName = mat.typeName
+                                )
+                            }
                             if (detailed.testMaterials.isNotEmpty()) resolvedTests = detailed.testMaterials
                         }
                     }
@@ -3303,8 +3336,13 @@ class MeshMainViewModel(
         viewModelScope.launch {
             val resolvedUrl = repository.resolveTestLaunchUrl(url, homeworkEntryId, materialUuid, lessonId)
             val effectiveUrl = resolvedUrl.ifBlank { url }
-            val derivedPage = ru.mesh.expressive.data.repository.CdzSolveClient.derivePageUrl(effectiveUrl)
-            val inspectionUrl = derivedPage ?: effectiveUrl
+            val nativeTargetUrl = ru.mesh.expressive.data.repository.CdzSolveClient.resolveNativeTargetUrl(
+                sessionManager = sessionManager,
+                startUrl = effectiveUrl
+            )
+            val inspectionUrl = nativeTargetUrl
+                ?: ru.mesh.expressive.data.repository.CdzSolveClient.derivePageUrl(effectiveUrl)
+                ?: effectiveUrl
             val isChallenge = ru.mesh.expressive.data.repository.CdzSolveClient.challengeOf(inspectionUrl) != null
             val isFizikon = ru.mesh.expressive.data.repository.CdzFizikonClient.isFizikonUrl(inspectionUrl)
             if (!isChallenge && !isFizikon) {
@@ -3313,7 +3351,7 @@ class MeshMainViewModel(
             } else {
                 cdzSolveNonce += 1
                 _activeCdzSolve.value = CdzSolveLaunch(
-                    url = effectiveUrl,
+                    url = nativeTargetUrl ?: effectiveUrl,
                     title = title,
                     nonce = cdzSolveNonce
                 )

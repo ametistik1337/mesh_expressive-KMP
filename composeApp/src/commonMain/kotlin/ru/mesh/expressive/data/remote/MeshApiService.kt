@@ -677,7 +677,8 @@ class MeshFamilyMobileApi(private val client: HttpClient) {
         clientType: String = "diary-mobile",
         skipUnauthNotify: String? = null,
         forceAuthToken: String? = null,
-        forceSubsystem: String? = null
+        forceSubsystem: String? = null,
+        skipProfeducationRewrite: String? = null
     ): ApiResponse<WebProfileResponse> = executeMeshRequest(
         client = client,
         method = HttpMethod.Get,
@@ -689,7 +690,8 @@ class MeshFamilyMobileApi(private val client: HttpClient) {
             "client-type" to clientType,
             "X-Skip-Unauth-Notify" to skipUnauthNotify,
             "X-Force-Auth-Token" to forceAuthToken,
-            "X-Force-Subsystem" to forceSubsystem
+            "X-Force-Subsystem" to forceSubsystem,
+            "X-Skip-Profeducation-Rewrite" to skipProfeducationRewrite
         )
     )
 

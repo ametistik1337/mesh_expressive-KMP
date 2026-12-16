@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -56,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.mesh.expressive.data.ai.AiEndpoint
 import ru.mesh.expressive.data.ai.AiEndpointStore
+import ru.mesh.expressive.data.model.PrivacyMaskCategory
 import ru.mesh.expressive.ui.components.*
 import ru.mesh.expressive.ui.components.searchHighlight
 import ru.mesh.expressive.ui.platform.formatDecimal
@@ -68,7 +70,7 @@ import ru.mesh.expressive.ui.viewmodel.MeshMainViewModel
 import ru.mesh.expressive.util.ProfileNameFormatter
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun SettingsScreen(
     viewModel: MeshMainViewModel,
@@ -251,6 +253,8 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val display = ProfileNameFormatter.resolve(profile)
+                        val openPrivacySheet = LocalOpenPrivacyModeSheet.current
+                        val settingsHaptic = LocalHapticFeedback.current
                         Box(
                             modifier = Modifier
                                 .size(60.dp)
@@ -261,6 +265,11 @@ fun SettingsScreen(
                                     .size(56.dp)
                                     .align(Alignment.Center)
                                     .clip(CircleShape)
+                                    .privacyCategoryBlur(
+                                        category = PrivacyMaskCategory.NAME,
+                                        shape = CircleShape,
+                                        blurRadius = 10.dp
+                                    )
                                     .background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -345,7 +354,23 @@ fun SettingsScreen(
                                     } else {
                                         MaterialTheme.colorScheme.onSurface
                                     },
-                                    modifier = Modifier.weight(1f, fill = false)
+                                    modifier = Modifier
+                                        .weight(1f, fill = false)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .combinedClickable(
+                                            onClick = {
+                                                if (viewModel.isLoggedIn) showEditNameDialog = true
+                                            },
+                                            onDoubleClick = {
+                                                settingsHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                openPrivacySheet()
+                                            }
+                                        )
+                                        .privacyCategoryBlur(
+                                            category = PrivacyMaskCategory.NAME,
+                                            shape = RoundedCornerShape(8.dp),
+                                            blurRadius = 10.dp
+                                        )
                                 )
                                 if (viewModel.isLoggedIn) {
                                     Icon(
@@ -415,7 +440,16 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = if (viewModel.isLoggedIn) {
+                                    Modifier.privacyCategoryBlur(
+                                        category = PrivacyMaskCategory.SCHOOL,
+                                        shape = RoundedCornerShape(6.dp),
+                                        blurRadius = 9.dp
+                                    )
+                                } else {
+                                    Modifier
+                                }
                             )
                             if (viewModel.isLoggedIn && isParentAccount) {
                                 Spacer(modifier = Modifier.height(4.dp))
@@ -551,7 +585,12 @@ fun SettingsScreen(
                                         text = child.fullName,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.privacyCategoryBlur(
+                                            category = PrivacyMaskCategory.NAME,
+                                            shape = RoundedCornerShape(6.dp),
+                                            blurRadius = 9.dp
+                                        )
                                     )
                                     val sub = listOf(child.className, child.schoolName)
                                         .filter { it.isNotBlank() }
@@ -560,7 +599,12 @@ fun SettingsScreen(
                                         Text(
                                             text = sub,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.privacyCategoryBlur(
+                                                category = PrivacyMaskCategory.SCHOOL,
+                                                shape = RoundedCornerShape(6.dp),
+                                                blurRadius = 9.dp
+                                            )
                                         )
                                     }
                                 }
@@ -1891,7 +1935,12 @@ fun SettingsScreen(
                         text = display.name,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (display.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                        color = if (display.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.privacyCategoryBlur(
+                            category = PrivacyMaskCategory.NAME,
+                            shape = RoundedCornerShape(8.dp),
+                            blurRadius = 10.dp
+                        )
                     )
                     Text(
                         text = if (profile.className.isNotBlank()) {
@@ -1902,7 +1951,16 @@ fun SettingsScreen(
                             ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.shortName
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = if (profile.className.isNotBlank()) {
+                            Modifier.privacyCategoryBlur(
+                                category = PrivacyMaskCategory.SCHOOL,
+                                shape = RoundedCornerShape(6.dp),
+                                blurRadius = 8.dp
+                            )
+                        } else {
+                            Modifier
+                        }
                     )
 
                     Spacer(modifier = Modifier.height(20.dp))

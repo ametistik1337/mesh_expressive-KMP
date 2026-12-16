@@ -586,7 +586,12 @@ fun LessonDetailBottomSheet(viewModel: MeshMainViewModel) {
                                                 description = lesson.homework,
                                                 date = lesson.date,
                                                 dueDate = lesson.date,
-                                                teacherFiles = normalizedLessonFiles,
+                                                teacherFiles = normalizedLessonFiles.filterNot { mat ->
+                                                    mat.isLessonMaterial && ru.mesh.expressive.data.repository.isExplicitDigitalTest(
+                                                        type = null,
+                                                        typeName = mat.typeName
+                                                    )
+                                                },
                                                 testMaterials = normalizedLessonTests,
                                                 hasDigitalTest = normalizedLessonTests.isNotEmpty(),
                                                 materialsCount = normalizedLessonFiles.size + normalizedLessonTests.size

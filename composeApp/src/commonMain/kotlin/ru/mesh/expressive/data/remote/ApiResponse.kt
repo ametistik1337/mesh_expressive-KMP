@@ -59,11 +59,15 @@ internal suspend inline fun <reified T> executeMeshRequest(
         parsed.host
     }
 
+    val skipProfeducationRewrite = headersMap.entries.firstOrNull {
+        it.key.equals("X-Skip-Profeducation-Rewrite", ignoreCase = true)
+    }?.value == "1" || RegionRegistry.collegeUseDirectFamilyMobile
+
     var path = parsed.path
     if (region.isCollege) {
         path = when {
             path.startsWith("/api/ej/") -> path.replaceFirst("/api/ej/", "/api/profeducation/")
-            path.startsWith("/api/family/mobile/") -> path.replaceFirst("/api/family/mobile/", "/api/profeducation/family/mobile/")
+            path.startsWith("/api/family/mobile/") && !skipProfeducationRewrite -> path.replaceFirst("/api/family/mobile/", "/api/profeducation/family/mobile/")
             path.startsWith("/api/eventcalendar/") -> path.replaceFirst("/api/eventcalendar/", "/api/profeducation/eventcalendar/")
             path.startsWith("/api/family/ispp/") -> path.replaceFirst("/api/family/ispp/", "/api/profeducation/family/ispp/")
             path == "/api/family/materials/v1/compilations" -> "/api/family/materials/v1/profeducation/compilations"
@@ -102,7 +106,8 @@ internal suspend inline fun <reified T> executeMeshRequest(
     val forceSubsystem = effectiveHeaders.entries.firstOrNull { it.key.equals("X-Force-Subsystem", ignoreCase = true) }?.value
     effectiveHeaders.keys.removeAll {
         it.equals("X-Force-Auth-Token", ignoreCase = true) ||
-            it.equals("X-Force-Subsystem", ignoreCase = true)
+            it.equals("X-Force-Subsystem", ignoreCase = true) ||
+            it.equals("X-Skip-Profeducation-Rewrite", ignoreCase = true)
     }
 
     val isFamilyMobilePath = path.startsWith("/api/family/mobile/") ||

@@ -39,9 +39,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.mesh.expressive.data.model.AttendanceType
 import ru.mesh.expressive.data.model.LessonScheduleItem
+import ru.mesh.expressive.data.model.PrivacyMaskCategory
 import ru.mesh.expressive.ui.components.ExpressivePullToRefreshBox
 import ru.mesh.expressive.ui.components.expressiveBounceClick
 import ru.mesh.expressive.ui.components.formatWeightSuperscript
+import ru.mesh.expressive.ui.components.privacyCategoryBlur
 import kotlinx.datetime.Clock
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
@@ -818,6 +820,11 @@ fun DetailedLessonCard(
                                 modifier = Modifier
                                     .weight(1f)
                                     .padding(end = 8.dp)
+                                    .privacyCategoryBlur(
+                                        category = PrivacyMaskCategory.LESSONS,
+                                        shape = RoundedCornerShape(6.dp),
+                                        blurRadius = 9.dp
+                                    )
                             )
 
                             Row(
@@ -836,7 +843,12 @@ fun DetailedLessonCard(
                                         val weightSup = if (m.weight > 1.0) formatWeightSuperscript(m.weight) else ""
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = if (isPt) ScoreOrangeContainer else MaterialTheme.colorScheme.secondaryContainer
+                                            color = if (isPt) ScoreOrangeContainer else MaterialTheme.colorScheme.secondaryContainer,
+                                            modifier = Modifier.privacyCategoryBlur(
+                                                category = PrivacyMaskCategory.MARKS,
+                                                shape = RoundedCornerShape(8.dp),
+                                                blurRadius = 8.dp
+                                            )
                                         ) {
                                             Text(
                                                 text = "$baseText$weightSup",
@@ -860,7 +872,12 @@ fun DetailedLessonCard(
                                         val weightSup = if (lesson.markWeight > 1.0) formatWeightSuperscript(lesson.markWeight) else ""
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = if (isPt) ScoreOrangeContainer else MaterialTheme.colorScheme.secondaryContainer
+                                            color = if (isPt) ScoreOrangeContainer else MaterialTheme.colorScheme.secondaryContainer,
+                                            modifier = Modifier.privacyCategoryBlur(
+                                                category = PrivacyMaskCategory.MARKS,
+                                                shape = RoundedCornerShape(8.dp),
+                                                blurRadius = 8.dp
+                                            )
                                         ) {
                                             Text(
                                                 text = "$baseText$weightSup",
@@ -894,7 +911,13 @@ fun DetailedLessonCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .privacyCategoryBlur(
+                                        category = PrivacyMaskCategory.LESSONS,
+                                        shape = RoundedCornerShape(6.dp),
+                                        blurRadius = 8.dp
+                                    )
                             )
                             if (lesson.isMergedPair) {
                                 Surface(
@@ -979,7 +1002,12 @@ fun DetailedLessonCard(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.privacyCategoryBlur(
+                                    category = PrivacyMaskCategory.LESSONS,
+                                    shape = RoundedCornerShape(5.dp),
+                                    blurRadius = 8.dp
+                                )
                             )
                         }
                     }
@@ -993,7 +1021,13 @@ fun DetailedLessonCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = 36.dp)
+                        modifier = Modifier
+                            .padding(start = 36.dp)
+                            .privacyCategoryBlur(
+                                category = PrivacyMaskCategory.HOMEWORK,
+                                shape = RoundedCornerShape(6.dp),
+                                blurRadius = 9.dp
+                            )
                     )
                 }
             }
@@ -1050,7 +1084,12 @@ fun DetailedLessonCard(
                             text = timeAndRoom,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.privacyCategoryBlur(
+                                category = PrivacyMaskCategory.LESSONS,
+                                shape = RoundedCornerShape(6.dp),
+                                blurRadius = 8.dp
+                            )
                         )
                     }
 
@@ -1072,7 +1111,12 @@ fun DetailedLessonCard(
                                         val weightSup = if (m.weight > 1.0) formatWeightSuperscript(m.weight) else ""
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = if (isPt) ScoreOrangeContainer else MaterialTheme.colorScheme.secondaryContainer
+                                            color = if (isPt) ScoreOrangeContainer else MaterialTheme.colorScheme.secondaryContainer,
+                                            modifier = Modifier.privacyCategoryBlur(
+                                                category = PrivacyMaskCategory.MARKS,
+                                                shape = RoundedCornerShape(10.dp),
+                                                blurRadius = 8.dp
+                                            )
                                         ) {
                                             Text(
                                                 text = "$baseText$weightSup",
@@ -1096,7 +1140,12 @@ fun DetailedLessonCard(
                                 val prefix = if (isPt) "Точка: " else "Оценка: "
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (isPt) ScoreOrangeContainer else MaterialTheme.colorScheme.secondaryContainer
+                                    color = if (isPt) ScoreOrangeContainer else MaterialTheme.colorScheme.secondaryContainer,
+                                    modifier = Modifier.privacyCategoryBlur(
+                                        category = PrivacyMaskCategory.MARKS,
+                                        shape = RoundedCornerShape(10.dp),
+                                        blurRadius = 8.dp
+                                    )
                                 ) {
                                     Text(
                                         text = "$prefix$baseText$weightSup",
@@ -1121,7 +1170,12 @@ fun DetailedLessonCard(
                                 val prefix = if (isPt) "Точка: " else "Оценка: "
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (isPt) ScoreOrangeContainer else MaterialTheme.colorScheme.secondaryContainer
+                                    color = if (isPt) ScoreOrangeContainer else MaterialTheme.colorScheme.secondaryContainer,
+                                    modifier = Modifier.privacyCategoryBlur(
+                                        category = PrivacyMaskCategory.MARKS,
+                                        shape = RoundedCornerShape(10.dp),
+                                        blurRadius = 8.dp
+                                    )
                                 ) {
                                     Text(
                                         text = "$prefix$baseText$weightSup",
@@ -1146,7 +1200,13 @@ fun DetailedLessonCard(
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .privacyCategoryBlur(
+                                category = PrivacyMaskCategory.LESSONS,
+                                shape = RoundedCornerShape(8.dp),
+                                blurRadius = 10.dp
+                            )
                     )
                     if (lesson.isMergedPair) {
                         Spacer(modifier = Modifier.width(8.dp))
@@ -1205,7 +1265,12 @@ fun DetailedLessonCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.privacyCategoryBlur(
+                            category = PrivacyMaskCategory.LESSONS,
+                            shape = RoundedCornerShape(6.dp),
+                            blurRadius = 8.dp
+                        )
                     )
                 }
 
@@ -1295,7 +1360,13 @@ fun DetailedLessonCard(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .privacyCategoryBlur(
+                                category = PrivacyMaskCategory.HOMEWORK,
+                                shape = RoundedCornerShape(12.dp),
+                                blurRadius = 10.dp
+                            )
                     ) {
                         Row(
                             modifier = Modifier.padding(10.dp),

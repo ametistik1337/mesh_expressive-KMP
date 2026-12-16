@@ -38,12 +38,14 @@ import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.ui.tooling.preview.Preview
+import ru.mesh.expressive.data.model.PrivacyMaskCategory
 import ru.mesh.expressive.data.remote.StudentCardDTO
 import ru.mesh.expressive.data.remote.StudentCardQrDTO
 import ru.mesh.expressive.data.remote.StudentCardSchoolDTO
 import ru.mesh.expressive.ui.components.ExpressiveEmptyState
 import ru.mesh.expressive.ui.components.ExpressivePullToRefreshBox
 import ru.mesh.expressive.ui.components.M3CircularWavyLoader
+import ru.mesh.expressive.ui.components.privacyCategoryBlur
 import ru.mesh.expressive.ui.platform.decodeImageBitmap
 import ru.mesh.expressive.ui.platform.openExternalUrl
 import ru.mesh.expressive.ui.platform.showPlatformToast
@@ -308,7 +310,12 @@ private fun StudentCardHero(card: StudentCardDTO) {
                 card.classLevelName?.takeIf { it.isNotBlank() }?.let { course ->
                     Surface(
                         shape = PillShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.privacyCategoryBlur(
+                            category = PrivacyMaskCategory.SCHOOL,
+                            shape = PillShape,
+                            blurRadius = 9.dp
+                        )
                     ) {
                         Text(
                             text = course,
@@ -326,7 +333,12 @@ private fun StudentCardHero(card: StudentCardDTO) {
                     text = fullName.ifBlank { "Студент" },
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.privacyCategoryBlur(
+                        category = PrivacyMaskCategory.NAME,
+                        shape = RoundedCornerShape(8.dp),
+                        blurRadius = 11.dp
+                    )
                 )
                 if (!card.studentCardNumber.isNullOrBlank()) {
                     Text(
@@ -334,7 +346,12 @@ private fun StudentCardHero(card: StudentCardDTO) {
                         style = MaterialTheme.typography.titleMedium,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.privacyCategoryBlur(
+                            category = PrivacyMaskCategory.SCHOOL,
+                            shape = RoundedCornerShape(6.dp),
+                            blurRadius = 9.dp
+                        )
                     )
                 }
             }
@@ -358,7 +375,12 @@ private fun StudentCardHero(card: StudentCardDTO) {
                             text = card.professionSpecialtyName,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.privacyCategoryBlur(
+                                category = PrivacyMaskCategory.SCHOOL,
+                                shape = RoundedCornerShape(6.dp),
+                                blurRadius = 9.dp
+                            )
                         )
                     }
                 }
@@ -411,7 +433,12 @@ private fun StudentCardHero(card: StudentCardDTO) {
                                 text = card.school!!.name!!,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.privacyCategoryBlur(
+                                    category = PrivacyMaskCategory.SCHOOL,
+                                    shape = RoundedCornerShape(6.dp),
+                                    blurRadius = 9.dp
+                                )
                             )
                             if (!card.school.founderName.isNullOrBlank()) {
                                 Text(

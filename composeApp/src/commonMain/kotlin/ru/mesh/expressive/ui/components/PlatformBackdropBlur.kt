@@ -15,3 +15,5 @@ expect fun rememberLiveBackdropBlurState(blurRadiusDp: Float): LiveBackdropBlurS
 expect fun Modifier.liveBackdropSource(state: LiveBackdropBlurState?): Modifier
 
 expect fun Modifier.liveDockBackdropBlur(shape: Shape): Modifier
+
+expect fun supportsNativePrivacyBlur(): Boolean

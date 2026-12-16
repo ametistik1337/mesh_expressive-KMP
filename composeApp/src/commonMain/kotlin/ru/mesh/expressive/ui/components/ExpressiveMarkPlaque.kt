@@ -223,6 +223,11 @@ fun ExpressiveMarkPlaque(
                 scaleY = scaleAnim.value
             }
             .clip(RoundedCornerShape(cornerRadius))
+            .privacyCategoryBlur(
+                category = ru.mesh.expressive.data.model.PrivacyMaskCategory.MARKS,
+                shape = RoundedCornerShape(cornerRadius),
+                blurRadius = 9.dp
+            )
             .pointerInput(onClick) {
                 if (onClick != null) {
                     detectTapGestures(

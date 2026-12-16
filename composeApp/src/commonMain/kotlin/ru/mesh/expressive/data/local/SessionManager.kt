@@ -347,6 +347,10 @@ class SessionManager(
         settings.remove("selected_child_id")
         settings.remove("is_parent_account")
         settings.remove("cached_children_list")
+        settings.remove("epgu_student_id")
+        settings.remove("epgu_mdm_id")
+        settings.remove("epgu_role")
+        settings.remove("epgu_is_college")
         RegionRegistry.setCollegeRoleId("32")
     }
 
@@ -487,6 +491,24 @@ class SessionManager(
     var hideCompletedHomework: Boolean
         get() = settings.getBoolean("hide_completed_homework", false)
         set(value) = settings.putBoolean("hide_completed_homework", value)
+
+    var privacyModeConfig: ru.mesh.expressive.data.model.PrivacyModeConfig
+        get() = ru.mesh.expressive.data.model.PrivacyModeConfig(
+            isEnabled = settings.getBoolean("privacy_mode_enabled", false),
+            hideName = settings.getBoolean("privacy_hide_name", true),
+            hideSchool = settings.getBoolean("privacy_hide_school", true),
+            hideLessons = settings.getBoolean("privacy_hide_lessons", false),
+            hideHomework = settings.getBoolean("privacy_hide_homework", false),
+            hideMarks = settings.getBoolean("privacy_hide_marks", false)
+        )
+        set(value) {
+            settings.putBoolean("privacy_mode_enabled", value.isEnabled)
+            settings.putBoolean("privacy_hide_name", value.hideName)
+            settings.putBoolean("privacy_hide_school", value.hideSchool)
+            settings.putBoolean("privacy_hide_lessons", value.hideLessons)
+            settings.putBoolean("privacy_hide_homework", value.hideHomework)
+            settings.putBoolean("privacy_hide_marks", value.hideMarks)
+        }
 
     var themeMode: String
         get() = settings.getString("theme_mode", "SYSTEM")

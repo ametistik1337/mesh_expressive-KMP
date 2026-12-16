@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -65,6 +66,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
+import ru.mesh.expressive.data.model.PrivacyMaskCategory
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -654,6 +656,7 @@ fun TopPullMenuPanelBody(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun TopMenuProfileHeader(
     profile: StudentProfile,
@@ -675,10 +678,17 @@ private fun TopMenuProfileHeader(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val openPrivacySheet = LocalOpenPrivacyModeSheet.current
+            val profileHaptic = LocalHapticFeedback.current
             Box(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(CircleShape)
+                    .privacyCategoryBlur(
+                        category = PrivacyMaskCategory.NAME,
+                        shape = CircleShape,
+                        blurRadius = 8.dp
+                    )
                     .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 1f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -726,14 +736,47 @@ private fun TopMenuProfileHeader(
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = if (display.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                    color = if (display.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .combinedClickable(
+                            onClick = onProfileClick,
+                            onDoubleClick = {
+                                profileHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                openPrivacySheet()
+                            }
+                        )
+                        .privacyCategoryBlur(
+                            category = PrivacyMaskCategory.NAME,
+                            shape = RoundedCornerShape(6.dp),
+                            blurRadius = 9.dp
+                        )
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    if (profile.className.isNotBlank()) {
+                        Text(
+                            text = profile.className,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.privacyCategoryBlur(
+                                category = PrivacyMaskCategory.SCHOOL,
+                                shape = RoundedCornerShape(5.dp),
+                                blurRadius = 8.dp
+                            )
+                        )
+                        Text(
+                            text = "•",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Text(
-                        text = if (profile.className.isNotBlank()) "${profile.className} • $regionLabel" else regionLabel,
+                        text = regionLabel,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -742,7 +785,12 @@ private fun TopMenuProfileHeader(
                     if (activeGpa > 0.0) {
                         Surface(
                             shape = PillShape,
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 1f)
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 1f),
+                            modifier = Modifier.privacyCategoryBlur(
+                                category = PrivacyMaskCategory.MARKS,
+                                shape = PillShape,
+                                blurRadius = 8.dp
+                            )
                         ) {
                             Text(
                                 text = formatGpa(activeGpa),

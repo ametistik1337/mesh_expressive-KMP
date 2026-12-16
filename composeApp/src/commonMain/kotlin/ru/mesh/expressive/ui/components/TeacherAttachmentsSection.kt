@@ -121,7 +121,9 @@ fun TeacherAttachmentsSection(
                 val isWebScenario = !isVideo && (
                     fileMat.typeName.contains("Сценарий", ignoreCase = true) ||
                         fileMat.typeName.contains("Интерактив", ignoreCase = true) ||
+                        (fileMat.isLessonMaterial && fileMat.typeName.contains("Тест", ignoreCase = true)) ||
                         fileMat.url.orEmpty().contains("uchebnik.mos.ru/cms/materials", ignoreCase = true) ||
+                        fileMat.url.orEmpty().contains("/launcher/", ignoreCase = true) ||
                         fileMat.url.orEmpty().endsWith("/view", ignoreCase = true)
                     )
                 val isDownloaded = !isWebScenario && !isVideo &&

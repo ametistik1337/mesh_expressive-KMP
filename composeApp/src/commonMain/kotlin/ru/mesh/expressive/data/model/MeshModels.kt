@@ -165,7 +165,8 @@ data class LessonMaterialItem(
     val needsReview: Boolean = false,
     val resultScoreText: String? = null,
     val materialUuid: String? = null,
-    val homeworkEntryId: Long? = null
+    val homeworkEntryId: Long? = null,
+    val isLessonMaterial: Boolean = false
 )
 
 @Serializable

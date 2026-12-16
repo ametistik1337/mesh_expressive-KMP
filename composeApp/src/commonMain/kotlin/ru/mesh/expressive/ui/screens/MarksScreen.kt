@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import ru.mesh.expressive.data.model.MarkItem
 import ru.mesh.expressive.data.model.AverageSource
 import ru.mesh.expressive.data.model.MarkScale
+import ru.mesh.expressive.data.model.PrivacyMaskCategory
 import ru.mesh.expressive.data.model.StudyPeriodOption
 import ru.mesh.expressive.data.model.SubjectPeriodInfo
 import ru.mesh.expressive.data.model.SubjectSummary
@@ -48,6 +49,7 @@ import ru.mesh.expressive.ui.components.ExpressiveMarkPlaque
 import ru.mesh.expressive.ui.components.ExpressivePullToRefreshBox
 import ru.mesh.expressive.ui.components.M3ConnectedButtonGroup
 import ru.mesh.expressive.ui.components.expressiveBounceClick
+import ru.mesh.expressive.ui.components.privacyCategoryBlur
 import ru.mesh.expressive.ui.components.searchHighlight
 import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
@@ -366,7 +368,16 @@ fun MarksScreen(viewModel: MeshMainViewModel) {
                                             "Средний балл (МЭШ • $periodTag)"
                                         },
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.65f)
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.65f),
+                                        modifier = if (localGpa > 0.0) {
+                                            Modifier.privacyCategoryBlur(
+                                                category = PrivacyMaskCategory.MARKS,
+                                                shape = RoundedCornerShape(6.dp),
+                                                blurRadius = 9.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Row(
@@ -377,7 +388,12 @@ fun MarksScreen(viewModel: MeshMainViewModel) {
                                             text = if (serverPeriodGpa > 0.0) "Средний балл: ${formatDecimal(serverPeriodGpa, 2)}" else "Средний балл: —",
                                             style = MaterialTheme.typography.headlineMedium,
                                             fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.privacyCategoryBlur(
+                                                category = PrivacyMaskCategory.MARKS,
+                                                shape = RoundedCornerShape(10.dp),
+                                                blurRadius = 11.dp
+                                            )
                                         )
                                         ExpressiveIconButton(tooltipText = "Информация об обновлении балла", onClick = { showGpaInfoDialog = true },
                                             modifier = Modifier.size(32.dp)
@@ -1224,7 +1240,12 @@ fun SubjectMarksCard(
                     Text(
                         text = subtitleText,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.privacyCategoryBlur(
+                            category = PrivacyMaskCategory.MARKS,
+                            shape = RoundedCornerShape(6.dp),
+                            blurRadius = 8.dp
+                        )
                     )
                 }
 
@@ -1234,7 +1255,13 @@ fun SubjectMarksCard(
                         Surface(
                             shape = PillShape,
                             color = finalBgColor,
-                            modifier = Modifier.padding(end = 6.dp)
+                            modifier = Modifier
+                                .padding(end = 6.dp)
+                                .privacyCategoryBlur(
+                                    category = PrivacyMaskCategory.MARKS,
+                                    shape = PillShape,
+                                    blurRadius = 9.dp
+                                )
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1259,7 +1286,13 @@ fun SubjectMarksCard(
                         if (effAvg > 0.0) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.padding(end = 8.dp)
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .privacyCategoryBlur(
+                                        category = PrivacyMaskCategory.MARKS,
+                                        shape = PillShape,
+                                        blurRadius = 9.dp
+                                    )
                             ) {
                                 if (avgCaption != null) {
                                     Text(
@@ -1287,7 +1320,13 @@ fun SubjectMarksCard(
                         // Текущий средний балл + локально рассчитанный балл сверху
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(end = 8.dp)
+                            modifier = Modifier
+                                .padding(end = 8.dp)
+                                .privacyCategoryBlur(
+                                    category = PrivacyMaskCategory.MARKS,
+                                    shape = PillShape,
+                                    blurRadius = 9.dp
+                                )
                         ) {
                             if (avgCaption != null) {
                                 Text(

@@ -573,12 +573,12 @@ fun <T> ExpressiveLiquidGlassPillSelector(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onItemSelected(item)
                             }
-                            .padding(horizontal = if (useScroll) 14.dp else 8.dp),
+                            .padding(horizontal = if (useScroll) 14.dp else 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(if (useScroll) 6.dp else 4.dp)
                         ) {
                             if (itemIcon != null) {
                                 Icon(
@@ -603,10 +603,12 @@ fun <T> ExpressiveLiquidGlassPillSelector(
                             }
                             Text(
                                 text = label(item),
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 color = contentColor,
-                                maxLines = 1
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
                             if (hasDot) {
                                 Box(

@@ -12,3 +12,5 @@ actual fun rememberLiveBackdropBlurState(blurRadiusDp: Float): LiveBackdropBlurS
 actual fun Modifier.liveBackdropSource(state: LiveBackdropBlurState?): Modifier = this
 
 actual fun Modifier.liveDockBackdropBlur(shape: Shape): Modifier = this.cardBackdropBlur(shape)
+
+actual fun supportsNativePrivacyBlur(): Boolean = true

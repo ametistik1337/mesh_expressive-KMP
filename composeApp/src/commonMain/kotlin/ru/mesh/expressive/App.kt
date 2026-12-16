@@ -94,6 +94,8 @@ fun App() {
 
     val enableSpringPhysics by mainViewModel.enableSpringPhysics.collectAsState()
     val hapticFeedbackEnabled by mainViewModel.hapticFeedbackEnabled.collectAsState()
+    val privacyMode by mainViewModel.privacyMode.collectAsState()
+    var showPrivacyModeSheet by remember { mutableStateOf(false) }
     val accentPresetId by mainViewModel.accentPresetId.collectAsState()
     val customAccentArgb by mainViewModel.customAccentArgb.collectAsState()
     val wallpaperAccentArgb by mainViewModel.wallpaperAccentArgb.collectAsState()
@@ -144,7 +146,9 @@ fun App() {
                 LocalDesktopSheetOverlay provides desktopSheetOverlayState,
                 LocalContentBottomPadding provides contentBottomPadding,
                 LocalBlurredWallpaper provides blurredWallpaperState,
-                LocalLiveBackdropBlur provides liveBackdropBlurState
+                LocalLiveBackdropBlur provides liveBackdropBlurState,
+                LocalPrivacyMode provides privacyMode,
+                LocalOpenPrivacyModeSheet provides { showPrivacyModeSheet = true }
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -174,6 +178,14 @@ fun App() {
                         if (isDesktopPlatform()) {
                             DesktopSheetOverlayHost(state = desktopSheetOverlayState)
                         }
+                        PrivacyModeBottomSheet(
+                            visible = showPrivacyModeSheet,
+                            config = privacyMode,
+                            onDismiss = { showPrivacyModeSheet = false },
+                            onSetEnabled = { mainViewModel.setPrivacyModeEnabled(it) },
+                            onToggleCategory = { category, hidden -> mainViewModel.setPrivacyCategory(category, hidden) },
+                            onSelectPreset = { preset -> mainViewModel.applyPrivacyPreset(preset) }
+                        )
                     }
                 }
             }
@@ -896,6 +908,14 @@ fun MeshMainApp(
                                                             )
                                                         }
                                                     }
+                                                    val privacyModeState = LocalPrivacyMode.current
+                                                    val openPrivacySheet = LocalOpenPrivacyModeSheet.current
+                                                    PrivacyModeQuickOffButton(
+                                                        visible = privacyModeState.isEnabled,
+                                                        floatingStyle = false,
+                                                        onDisable = { viewModel.disablePrivacyMode() },
+                                                        onOpenSettings = openPrivacySheet
+                                                    )
                                                     if (eventsFeedPlacement == "HEADER_LEFT" && !isGosuslugiProvider) {
                                                         IconButton(
                                                             onClick = { viewModel.selectTab(MainTab.EVENTS_FEED) }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -27,9 +28,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ru.mesh.expressive.data.model.PrivacyMaskCategory
 import ru.mesh.expressive.ui.components.ExpressiveEmptyState
 import ru.mesh.expressive.ui.components.ExpressivePullToRefreshBox
 import ru.mesh.expressive.ui.components.M3ConnectedButtonGroup
+import ru.mesh.expressive.ui.components.privacyCategoryBlur
 import ru.mesh.expressive.ui.theme.*
 import ru.mesh.expressive.ui.viewmodel.MeshMainViewModel
 import ru.mesh.expressive.ui.viewmodel.RatingPeriodMode
@@ -462,7 +465,16 @@ fun RatingScreen(viewModel: MeshMainViewModel) {
                                         text = if (isMe) (if (myName.isNotBlank()) "$myName (Вы)" else "Вы") else rankItem.displayName.ifBlank { "Ученик ${index + 1}" },
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = if (isMe) FontWeight.Bold else FontWeight.SemiBold,
-                                        color = if (isMe) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                        color = if (isMe) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                        modifier = if (isMe) {
+                                            Modifier.privacyCategoryBlur(
+                                                category = PrivacyMaskCategory.NAME,
+                                                shape = RoundedCornerShape(6.dp),
+                                                blurRadius = 9.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
                                     )
                                     if (rankItem.gamificationId.isNotBlank()) {
                                         Text(
@@ -506,7 +518,16 @@ fun RatingScreen(viewModel: MeshMainViewModel) {
 
                             Surface(
                                 shape = PillShape,
-                                color = if (rankItem.averageMark >= fiveColorThreshold.toDouble()) ScoreGreenContainer else MaterialTheme.colorScheme.surfaceVariant
+                                color = if (rankItem.averageMark >= fiveColorThreshold.toDouble()) ScoreGreenContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = if (isMe) {
+                                    Modifier.privacyCategoryBlur(
+                                        category = PrivacyMaskCategory.MARKS,
+                                        shape = PillShape,
+                                        blurRadius = 8.dp
+                                    )
+                                } else {
+                                    Modifier
+                                }
                             ) {
                                 val markFormatted = formatDecimal(rankItem.averageMark, 2)
                                 Text(

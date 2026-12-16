@@ -355,6 +355,9 @@ object RegionRegistry {
     @Volatile
     var collegeMobileSubsystemOverride: String? = null
 
+    @Volatile
+    var collegeUseDirectFamilyMobile: Boolean = false
+
     fun setCollegeRoleId(roleId: String) {
         collegeRoleId = if (roleId == "2" || roleId == "1") roleId else "32"
     }

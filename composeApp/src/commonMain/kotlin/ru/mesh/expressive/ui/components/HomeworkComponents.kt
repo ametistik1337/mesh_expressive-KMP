@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.mesh.expressive.data.model.HomeworkItem
+import ru.mesh.expressive.data.model.PrivacyMaskCategory
 import ru.mesh.expressive.ui.theme.PillShape
 import ru.mesh.expressive.ui.theme.ScoreOrangeContainerDark
 import ru.mesh.expressive.ui.theme.ScoreOrangeContainerLight
@@ -417,7 +418,13 @@ fun ExpressiveHomeworkSegmentCard(
                         color = subjectColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .privacyCategoryBlur(
+                                category = PrivacyMaskCategory.HOMEWORK,
+                                shape = RoundedCornerShape(6.dp),
+                                blurRadius = 9.dp
+                            )
                     )
 
                     if (showDateBadge && displayDate.isNotBlank()) {
@@ -462,7 +469,12 @@ fun ExpressiveHomeworkSegmentCard(
                     ),
                     color = descColor,
                     maxLines = maxDescriptionLines,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.privacyCategoryBlur(
+                        category = PrivacyMaskCategory.HOMEWORK,
+                        shape = RoundedCornerShape(8.dp),
+                        blurRadius = 10.dp
+                    )
                 )
 
                 if (homework.hasDigitalTest || hasSeparateDue) {
