@@ -26,21 +26,7 @@ actual fun showPlatformToast(message: String) {
 }
 
 actual fun openExternalUrl(url: String) {
-    try {
-        if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-            Desktop.getDesktop().browse(URI(url))
-            return
-        }
-    } catch (_: Exception) {}
-    try {
-        val os = System.getProperty("os.name")?.lowercase().orEmpty()
-        val cmd = when {
-            os.contains("linux") -> listOf("xdg-open", url)
-            os.contains("mac") -> listOf("open", url)
-            else -> listOf("rundll32", "url.dll,FileProtocolHandler", url)
-        }
-        ProcessBuilder(cmd).start()
-    } catch (_: Exception) {}
+    ru.mesh.expressive.util.platformOpenUrl(url)
 }
 
 @Composable

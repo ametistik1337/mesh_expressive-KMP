@@ -308,13 +308,18 @@ class OAuthManager(
         try {
             val uri = ParsedUrl.parse(uriString)
             RegionDiagnosticsLog.log("OAUTH", "step=1/3 redirect received: ${uri.scheme}://${uri.host}")
+            val region = sessionManager.getActiveRegion()
+            val isRegionalRedirect = uri.host == "authRegionRedirect" ||
+                uri.host == "oauth2redirect-region" ||
+                !region.usesMosRuOAuth
             val state = uri.getQueryParameter("state")?.takeIf { it.isNotBlank() }
             val attempt = withContext(Dispatchers.Main) {
                 if (attemptGeneration != null && sessionManager.oauthAttemptGeneration != attemptGeneration) {
                     throw CancellationException("OAuth attempt superseded")
                 }
                 val savedState = sessionManager.oauthState?.takeIf { it.isNotBlank() }
-                if (savedState == null || state == null || savedState != state) {
+                val stateValid = savedState != null && (state == savedState || (state == null && isRegionalRedirect))
+                if (!stateValid) {
                     null
                 } else {
                     val codeVerifier = sessionManager.oauthCodeVerifier
@@ -343,11 +348,6 @@ class OAuthManager(
                     RegionDiagnosticsLog.log("OAUTH_REDIRECT", "Missing 'code' param on redirect: ${uri.scheme}://${uri.host}")
                     return@withContext Result.failure(IllegalArgumentException("Параметр 'code' отсутствует в ссылке возврата"))
                 }
-
-            val region = sessionManager.getActiveRegion()
-            val isRegionalRedirect = uri.host == "authRegionRedirect" ||
-                uri.host == "oauth2redirect-region" ||
-                !region.usesMosRuOAuth
 
             if (isRegionalRedirect) {
                 val tokenUrl = "${region.apiSchoolUrl.trimEnd('/')}/v3/auth/token" +

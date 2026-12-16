@@ -15,6 +15,9 @@ object ProfileNameFormatter {
     const val LOADING_NAME = "Загрузка профиля…"
     const val ERROR_NAME = "Ошибка данных профиля"
 
+    @kotlin.concurrent.Volatile
+    var customDisplayNameOverride: String = ""
+
     private val edgePunctuation = charArrayOf(
         '.', ',', ';', ':', '·', '•', '…', '-', '–', '—', '(', ')', '[', ']', '"', '\'', '«', '»'
     )
@@ -57,6 +60,20 @@ object ProfileNameFormatter {
         resolve(profile.firstName, profile.lastName, hasIdentity(profile))
 
     fun resolve(firstName: String?, lastName: String?, hasIdentity: Boolean): ProfileDisplay {
+        val custom = customDisplayNameOverride.trim()
+        if (custom.isNotBlank()) {
+            val parts = custom.split(Regex("\\s+")).filter { it.isNotBlank() }
+            val customInitials = buildString {
+                parts.getOrNull(0)?.firstOrNull { it.isLetter() }?.let { append(it.uppercaseChar()) }
+                parts.getOrNull(1)?.firstOrNull { it.isLetter() }?.let { append(it.uppercaseChar()) }
+            }
+            return ProfileDisplay(
+                name = custom,
+                initials = customInitials,
+                isLoading = false,
+                isError = false
+            )
+        }
         val name = fullName(firstName, lastName)
         if (name.isNotBlank()) {
             return ProfileDisplay(

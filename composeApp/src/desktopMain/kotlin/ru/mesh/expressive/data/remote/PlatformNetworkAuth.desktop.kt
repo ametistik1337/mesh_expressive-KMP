@@ -68,26 +68,10 @@ actual fun secureRandomBytes(size: Int): ByteArray {
 }
 
 actual suspend fun openBrowserUrl(url: String): Result<Unit> = withContext(Dispatchers.IO) {
-    try {
-        val os = System.getProperty("os.name").orEmpty().lowercase()
-        if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-            runCatching {
-                Desktop.getDesktop().browse(URI(url))
-                return@withContext Result.success(Unit)
-            }
-        }
-        val cmd = when {
-            os.contains("linux") || os.contains("nix") -> listOf("xdg-open", url)
-            os.contains("mac") -> listOf("open", url)
-            os.contains("win") -> listOf("rundll32", "url.dll,FileProtocolHandler", url)
-            else -> listOf("xdg-open", url)
-        }
-        ProcessBuilder(cmd)
-            .redirectErrorStream(true)
-            .start()
+    if (ru.mesh.expressive.util.platformOpenUrl(url)) {
         Result.success(Unit)
-    } catch (e: Exception) {
-        Result.failure(e)
+    } else {
+        Result.failure(IllegalStateException("Не удалось открыть системный браузер"))
     }
 }
 

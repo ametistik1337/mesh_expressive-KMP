@@ -6,12 +6,18 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.skia.FilterTileMode
 import org.jetbrains.skia.Image as SkiaImage
+import org.jetbrains.skia.ImageFilter
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.Surface
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 private fun readBufferedImageSafe(file: File): BufferedImage? {
@@ -48,7 +54,41 @@ private class DesktopPlatformWallpaperHelper : PlatformWallpaperHelper {
         blurRadius: Float,
         screenW: Int,
         screenH: Int
-    ): ImageBitmap? = null
+    ): ImageBitmap? = withContext(Dispatchers.Default) {
+        if (wallpaperPath.isBlank() || blurRadius <= 0.5f) return@withContext null
+        val file = File(wallpaperPath)
+        if (!file.exists()) return@withContext null
+        runCatching {
+            val srcImage = SkiaImage.makeFromEncoded(file.readBytes())
+            val maxSide = max(screenW, screenH).coerceAtLeast(1)
+            val scale = min(0.5f, 1080f / maxSide)
+            val targetW = (screenW * scale).roundToInt().coerceAtLeast(64)
+            val targetH = (screenH * scale).roundToInt().coerceAtLeast(64)
+
+            val srcW = srcImage.width.toFloat().coerceAtLeast(1f)
+            val srcH = srcImage.height.toFloat().coerceAtLeast(1f)
+            val cropScale = max(targetW / srcW, targetH / srcH)
+            val cropW = targetW / cropScale
+            val cropH = targetH / cropScale
+            val left = ((srcW - cropW) / 2f).coerceAtLeast(0f)
+            val top = ((srcH - cropH) / 2f).coerceAtLeast(0f)
+            val srcRect = Rect.makeXYWH(left, top, cropW, cropH)
+            val dstRect = Rect.makeWH(targetW.toFloat(), targetH.toFloat())
+
+            val sigma = (blurRadius * scale).coerceIn(0.5f, 45f)
+            val surface = Surface.makeRasterN32Premul(targetW, targetH)
+            try {
+                Paint().use { paint ->
+                    paint.imageFilter = ImageFilter.makeBlur(sigma, sigma, FilterTileMode.CLAMP)
+                    surface.canvas.drawImageRect(srcImage, srcRect, dstRect, paint)
+                }
+                surface.makeImageSnapshot().toComposeImageBitmap()
+            } finally {
+                surface.close()
+                srcImage.close()
+            }
+        }.getOrNull()
+    }
 
     override suspend fun cropAndSave(
         uriOrPath: String,

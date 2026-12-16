@@ -88,6 +88,7 @@ final class OAuthPresenter: NSObject, IOSOAuthPresenter {
             }
         }
 
+        session.prefersEphemeralWebBrowserSession = true
         session.presentationContextProvider = context
         self.presentationContext = context
         self.session = session

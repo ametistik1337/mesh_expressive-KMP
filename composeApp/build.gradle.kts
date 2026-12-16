@@ -129,6 +129,7 @@ compose.desktop {
         }
 
         nativeDistributions {
+            includeAllModules = true
             val hostOs = System.getProperty("os.name").lowercase()
             val formats = when {
                 hostOs.contains("mac") -> listOf(TargetFormat.Dmg)

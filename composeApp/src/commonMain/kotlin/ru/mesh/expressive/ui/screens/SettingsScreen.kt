@@ -94,6 +94,9 @@ fun SettingsScreen(
     val isAmoledDark by viewModel.isAmoledDark.collectAsState()
     val studyPeriodMode by viewModel.studyPeriodMode.collectAsState()
     val startTab by viewModel.startTab.collectAsState()
+    val homeworkTabsOrder by viewModel.homeworkTabsOrder.collectAsState()
+    val homeworkDefaultTab by viewModel.homeworkDefaultTab.collectAsState()
+    val customDisplayName by viewModel.customDisplayName.collectAsState()
     val hapticFeedbackEnabled by viewModel.hapticFeedbackEnabled.collectAsState()
     val hideCompletedHomework by viewModel.hideCompletedHomework.collectAsState()
     val isAutoUpdatesAndCounterEnabled by viewModel.isAutoUpdatesAndCounterEnabled.collectAsState()
@@ -314,19 +317,99 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.width(14.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
-                            val displayName = if (viewModel.isLoggedIn) display.name else "Демо-режим"
-                            Text(
-                                text = displayName,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                color = if (viewModel.isLoggedIn && display.isError) {
-                                    MaterialTheme.colorScheme.error
+                            val displayName = remember(profile, customDisplayName, viewModel.isLoggedIn) {
+                                if (viewModel.isLoggedIn) {
+                                    customDisplayName.ifBlank { display.name }
                                 } else {
-                                    MaterialTheme.colorScheme.onSurface
+                                    "Демо-режим"
                                 }
-                            )
+                            }
+                            var showEditNameDialog by remember { mutableStateOf(false) }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = if (viewModel.isLoggedIn) {
+                                    Modifier.clickable { showEditNameDialog = true }
+                                } else {
+                                    Modifier
+                                }
+                            ) {
+                                Text(
+                                    text = displayName,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    color = if (viewModel.isLoggedIn && display.isError && customDisplayName.isBlank()) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                if (viewModel.isLoggedIn) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = "Изменить имя",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                            if (showEditNameDialog) {
+                                var nameDraft by remember(customDisplayName) {
+                                    mutableStateOf(customDisplayName.ifBlank { display.name })
+                                }
+                                AlertDialog(
+                                    onDismissRequest = { showEditNameDialog = false },
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
+                                    title = { Text("Изменить имя") },
+                                    text = {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedTextField(
+                                                value = nameDraft,
+                                                onValueChange = { nameDraft = it },
+                                                label = { Text("Отображаемое имя") },
+                                                singleLine = true,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                            Text(
+                                                text = "Оставьте пустым или нажмите «Сбросить», чтобы вернуть имя из МЭШ.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    },
+                                    confirmButton = {
+                                        Button(
+                                            onClick = {
+                                                viewModel.setCustomDisplayName(nameDraft)
+                                                showEditNameDialog = false
+                                            },
+                                            shape = PillShape
+                                        ) {
+                                            Text("Сохранить")
+                                        }
+                                    },
+                                    dismissButton = {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            if (customDisplayName.isNotBlank()) {
+                                                TextButton(
+                                                    onClick = {
+                                                        viewModel.setCustomDisplayName("")
+                                                        showEditNameDialog = false
+                                                    }
+                                                ) {
+                                                    Text("Сбросить")
+                                                }
+                                            }
+                                            TextButton(onClick = { showEditNameDialog = false }) {
+                                                Text("Отмена")
+                                            }
+                                        }
+                                    }
+                                )
+                            }
                             Text(
                                 text = if (viewModel.isLoggedIn) "${profile.className} • ${profile.schoolName}" else "Локальные демо-данные",
                                 style = MaterialTheme.typography.bodySmall,
@@ -801,9 +884,10 @@ fun SettingsScreen(
         // Section: Расписание и Домашние задания
         item {
             var showScheduleDisplaySheet by remember { mutableStateOf(false) }
+            var showHomeworkTabsDialog by remember { mutableStateOf(false) }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SettingsSectionHeader("Расписание и Задания")
-                ExpressiveSegmentedCard(index = 0, count = 5, highlighted = highlightedSettingKey == "cfg_dock") {
+                ExpressiveSegmentedCard(index = 0, count = 6, highlighted = highlightedSettingKey == "cfg_dock") {
                     SettingsActionRow(
                         icon = Icons.Rounded.Tune,
                         title = "Отображение расписания",
@@ -812,7 +896,7 @@ fun SettingsScreen(
                         onClick = { showScheduleDisplaySheet = true }
                     )
                 }
-                ExpressiveSegmentedCard(index = 1, count = 5) {
+                ExpressiveSegmentedCard(index = 1, count = 6) {
                     SettingsToggleRow(
                         icon = Icons.Rounded.ViewAgenda,
                         title = "Компактный вид расписания",
@@ -821,7 +905,7 @@ fun SettingsScreen(
                         onCheckedChange = { viewModel.toggleCompactSchedule(it) }
                     )
                 }
-                ExpressiveSegmentedCard(index = 2, count = 5) {
+                ExpressiveSegmentedCard(index = 2, count = 6) {
                     SettingsToggleRow(
                         icon = Icons.Rounded.EventBusy,
                         title = "Скрывать пустые дни",
@@ -830,7 +914,7 @@ fun SettingsScreen(
                         onCheckedChange = { viewModel.toggleHideEmptyScheduleDays(it) }
                     )
                 }
-                ExpressiveSegmentedCard(index = 3, count = 5, highlighted = highlightedSettingKey == "cfg_drawer") {
+                ExpressiveSegmentedCard(index = 3, count = 6, highlighted = highlightedSettingKey == "cfg_drawer") {
                     SettingsToggleRow(
                         icon = Icons.Rounded.FilterListOff,
                         title = "Скрывать кружки и внеурочку",
@@ -839,7 +923,7 @@ fun SettingsScreen(
                         onCheckedChange = { viewModel.toggleHideExtraActivities(it) }
                     )
                 }
-                ExpressiveSegmentedCard(index = 4, count = 5) {
+                ExpressiveSegmentedCard(index = 4, count = 6) {
                     SettingsToggleRow(
                         icon = Icons.Rounded.CheckCircleOutline,
                         title = "Скрывать сделанную домашку",
@@ -848,11 +932,105 @@ fun SettingsScreen(
                         onCheckedChange = { viewModel.toggleHideCompletedHomework(it) }
                     )
                 }
+                ExpressiveSegmentedCard(index = 5, count = 6) {
+                    SettingsActionRow(
+                        icon = Icons.Rounded.Reorder,
+                        title = "Вкладки домашних заданий",
+                        subtitle = "Главная: $homeworkDefaultTab · порядок вкладок",
+                        onClick = { showHomeworkTabsDialog = true }
+                    )
+                }
             }
             if (showScheduleDisplaySheet) {
                 ru.mesh.expressive.ui.components.ScheduleDisplaySettingsSheet(
                     viewModel = viewModel,
                     onDismiss = { showScheduleDisplaySheet = false }
+                )
+            }
+            if (showHomeworkTabsDialog) {
+                AlertDialog(
+                    onDismissRequest = { showHomeworkTabsDialog = false },
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
+                    title = { Text("Вкладки домашних заданий") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                text = "Главная вкладка при открытии ДЗ",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            ru.mesh.expressive.ui.components.M3ConnectedButtonGroup(
+                                items = homeworkTabsOrder,
+                                selectedItem = homeworkDefaultTab,
+                                onItemSelected = { viewModel.setHomeworkDefaultTab(it) },
+                                label = { it },
+                                showCheckmark = true,
+                                scrollable = true
+                            )
+                            HorizontalDivider()
+                            Text(
+                                text = "Порядок вкладок",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                homeworkTabsOrder.forEachIndexed { index, tabName ->
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "${index + 1}. $tabName",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            IconButton(
+                                                onClick = { viewModel.moveHomeworkTab(index, -1) },
+                                                enabled = index > 0,
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.ArrowUpward,
+                                                    contentDescription = "Выше",
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { viewModel.moveHomeworkTab(index, 1) },
+                                                enabled = index < homeworkTabsOrder.lastIndex,
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.ArrowDownward,
+                                                    contentDescription = "Ниже",
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = { showHomeworkTabsDialog = false },
+                            shape = PillShape
+                        ) {
+                            Text("Готово")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { viewModel.resetHomeworkTabsOrder() }) {
+                            Text("Сбросить порядок")
+                        }
+                    }
                 )
             }
         }

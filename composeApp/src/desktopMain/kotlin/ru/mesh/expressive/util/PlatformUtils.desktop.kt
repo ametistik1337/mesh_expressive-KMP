@@ -8,29 +8,46 @@ import java.util.Date
 import java.util.Locale
 
 actual fun platformOpenUrl(url: String): Boolean {
-    return try {
+    if (url.isBlank()) return false
+    try {
         if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
             Desktop.getDesktop().browse(URI(url))
-            true
-        } else {
-            openUrlFallback(url)
+            return true
         }
     } catch (_: Exception) {
-        openUrlFallback(url)
     }
+    return openUrlFallback(url)
 }
 
 private fun openUrlFallback(url: String): Boolean {
-    return runCatching {
-        val os = System.getProperty("os.name").orEmpty().lowercase()
-        val cmd = when {
-            os.contains("win") -> listOf("cmd", "/c", "start", "", url)
-            os.contains("mac") -> listOf("open", url)
-            else -> listOf("xdg-open", url)
-        }
-        ProcessBuilder(cmd).start()
-        true
-    }.getOrDefault(false)
+    val os = System.getProperty("os.name").orEmpty().lowercase()
+    val candidates: List<List<String>> = when {
+        os.contains("win") -> listOf(
+            listOf(
+                "powershell.exe",
+                "-NoProfile",
+                "-NonInteractive",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                "Start-Process",
+                url
+            ),
+            listOf("explorer.exe", url)
+        )
+        os.contains("mac") -> listOf(listOf("open", url))
+        else -> listOf(listOf("xdg-open", url), listOf("gio", "open", url))
+    }
+    for (cmd in candidates) {
+        val started = runCatching {
+            ProcessBuilder(cmd)
+                .redirectErrorStream(true)
+                .start()
+            true
+        }.getOrDefault(false)
+        if (started) return true
+    }
+    return false
 }
 
 actual fun platformCreateBrokenCameraJpegUri(bytes: ByteArray): String? {

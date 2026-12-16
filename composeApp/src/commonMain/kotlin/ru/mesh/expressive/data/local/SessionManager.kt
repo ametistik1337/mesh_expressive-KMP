@@ -453,6 +453,33 @@ class SessionManager(
         get() = settings.getString("start_tab", "DASHBOARD")
         set(value) = settings.putString("start_tab", value)
 
+    var homeworkTabsOrder: List<String>
+        get() {
+            val raw = settings.getString("homework_tabs_order", "")
+            val parsed = raw.split("|").map { it.trim() }.filter { it in DEFAULT_HOMEWORK_TABS }.distinct()
+            val missing = DEFAULT_HOMEWORK_TABS.filterNot { it in parsed }
+            return if (parsed.isEmpty()) DEFAULT_HOMEWORK_TABS else parsed + missing
+        }
+        set(value) {
+            val cleaned = value.filter { it in DEFAULT_HOMEWORK_TABS }.distinct()
+            val missing = DEFAULT_HOMEWORK_TABS.filterNot { it in cleaned }
+            settings.putString("homework_tabs_order", (cleaned + missing).joinToString("|"))
+        }
+
+    var homeworkDefaultTab: String
+        get() {
+            val saved = settings.getString("homework_default_tab", "На завтра")
+            return if (saved in DEFAULT_HOMEWORK_TABS) saved else "На завтра"
+        }
+        set(value) {
+            val normalized = if (value in DEFAULT_HOMEWORK_TABS) value else "На завтра"
+            settings.putString("homework_default_tab", normalized)
+        }
+
+    var customDisplayName: String
+        get() = settings.getString("custom_display_name", "")
+        set(value) = settings.putString("custom_display_name", value.trim())
+
     var hapticFeedbackEnabled: Boolean
         get() = settings.getBoolean("haptic_feedback_enabled", true)
         set(value) = settings.putBoolean("haptic_feedback_enabled", value)
@@ -977,5 +1004,9 @@ class SessionManager(
 
     fun clear() {
         settings.clear()
+    }
+
+    companion object {
+        val DEFAULT_HOMEWORK_TABS = listOf("На сегодня", "На завтра", "Все", "Прошлые", "Активные", "с ЦДЗ")
     }
 }

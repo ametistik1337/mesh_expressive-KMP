@@ -26,8 +26,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.OpenInBrowser
@@ -44,12 +46,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -88,6 +95,7 @@ import ru.mesh.expressive.feature.cdz.textAnswers
 import ru.mesh.expressive.feature.cdz.visibleCorrectAnswer
 import ru.mesh.expressive.ui.platform.PlatformBackHandler
 import ru.mesh.expressive.ui.platform.openExternalUrl
+import ru.mesh.expressive.ui.platform.showPlatformToast
 import ru.mesh.expressive.ui.theme.ExpressiveCardShape
 import ru.mesh.expressive.ui.theme.ExpressiveHeroShape
 import ru.mesh.expressive.ui.theme.LocalIsDarkTheme
@@ -157,13 +165,32 @@ fun CdzResultOverlay(viewModel: MeshMainViewModel) {
                     MaterialTheme.colorScheme.background.copy(alpha = 1f)
                 },
                 topBar = {
+                    val clipboardManager = LocalClipboardManager.current
+                    var copied by remember { mutableStateOf(false) }
+                    LaunchedEffect(copied) {
+                        if (copied) {
+                            kotlinx.coroutines.delay(1500)
+                            copied = false
+                        }
+                    }
                     CdzResultHeader(
                         title = state.title.ifBlank { "Результат ЦДЗ" },
                         hasWallpaper = hasWallpaper,
                         canRefresh = !state.loading && state.url != null,
+                        canCopyAnswers = !state.loading && state.tasks.isNotEmpty(),
+                        copied = copied,
                         browserUrl = state.url,
                         onClose = { viewModel.closeCdzResult() },
                         onRefresh = { viewModel.retryCdzResult() },
+                        onCopyAnswers = {
+                            val text = formatCdzAnswersText(
+                                title = state.title.ifBlank { "Результат ЦДЗ" },
+                                tasks = state.tasks,
+                            )
+                            clipboardManager.setText(AnnotatedString(text))
+                            copied = true
+                            showPlatformToast("Ответы скопированы")
+                        },
                         onOpenBrowser = { url ->
                             runCatching { openExternalUrl(url) }
                         },
@@ -190,9 +217,12 @@ private fun CdzResultHeader(
     title: String,
     hasWallpaper: Boolean,
     canRefresh: Boolean,
+    canCopyAnswers: Boolean,
+    copied: Boolean,
     browserUrl: String?,
     onClose: () -> Unit,
     onRefresh: () -> Unit,
+    onCopyAnswers: () -> Unit,
     onOpenBrowser: (String) -> Unit,
 ) {
     val headerShape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
@@ -233,6 +263,17 @@ private fun CdzResultHeader(
                     }
                 },
                 actions = {
+                    if (canCopyAnswers) {
+                        ExpressiveIconButton(
+                            tooltipText = if (copied) "Скопировано" else "Скопировать ответы",
+                            onClick = onCopyAnswers,
+                        ) {
+                            Icon(
+                                imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                                contentDescription = "Скопировать ответы",
+                            )
+                        }
+                    }
                     if (canRefresh) {
                         ExpressiveIconButton(
                             tooltipText = "Обновить",
@@ -941,4 +982,147 @@ private fun taskStatusMeta(status: String?, isDark: Boolean): TaskStatusMeta? = 
         icon = Icons.Rounded.HourglassTop,
     )
     else -> null
+}
+
+private fun formatCdzAnswersText(
+    title: String,
+    tasks: List<CdzResultTaskView>,
+): String = buildString {
+    appendLine(title.ifBlank { "Результат ЦДЗ" })
+    tasks.forEach { task ->
+        val awaitingReview = task.awaitingReview ||
+            task.status.equals("AWAIT_FOR_REVIEW", ignoreCase = true) ||
+            task.status.equals("NOT_CHECKED", ignoreCase = true)
+        val correctness = task.feedback?.optString("correctness").orEmpty()
+        val correctPayload = if (!awaitingReview && !correctness.equals("CORRECT", ignoreCase = true)) {
+            visibleCorrectAnswer(task.answer, task.feedback)
+        } else {
+            null
+        }
+        val userPayload = task.userAnswer?.takeIf { hasVisibleAnswer(it) }
+        val payload = correctPayload ?: userPayload
+        val prefix = if (correctPayload != null) "Правильный ответ" else "Ответ"
+        val lines = if (payload != null) extractPayloadTextLines(task.answer, payload) else emptyList()
+        appendLine()
+        if (lines.isEmpty()) {
+            appendLine("${task.number}. (без текстового ответа)")
+        } else if (lines.size == 1) {
+            appendLine("${task.number}. $prefix: ${lines.first()}")
+        } else {
+            appendLine("${task.number}. $prefix:")
+            lines.forEach { line -> appendLine("  - $line") }
+        }
+    }
+}.trimEnd()
+
+private fun extractPayloadTextLines(
+    answer: JsonObject,
+    payload: JsonObject,
+): List<String> {
+    val type = answerType(answer).ifBlank { payload.optString("@answer_type") }
+    val options = parseOptions(answer)
+    val optionById = options.associateBy { it.id }
+    val optionOrder = options.withIndex().associate { (index, option) -> option.id to index }
+    fun optionText(option: CdzOption?, id: String): String =
+        option?.label()?.takeIf { it.isNotBlank() } ?: id
+
+    return when (type) {
+        "answer/single", "answer/multiple" -> {
+            val ids = buildList {
+                payload.optJSONArray("ids")?.let { arr ->
+                    for (i in 0 until arr.size) add(arr.optString(i).trim())
+                }
+                payload.optJSONArray("options_ids")?.let { arr ->
+                    for (i in 0 until arr.size) add(arr.optString(i).trim())
+                }
+                val singleId = payload.optString("id").trim()
+                if (singleId.isNotBlank()) add(singleId)
+            }.filter { it.isNotBlank() }
+                .distinct()
+                .sortedBy { optionOrder[it] ?: Int.MAX_VALUE }
+            ids.map { id -> optionText(optionById[id], id) }
+        }
+
+        "answer/order" -> {
+            idArray(payload.optJSONArray("ids_order")).mapIndexed { idx, id ->
+                "${idx + 1}. ${optionText(optionById[id], id)}"
+            }
+        }
+
+        "answer/order/multiple" -> {
+            val groupOptions = parseOrderMultiple(answer).associateBy { it.groupId }
+            val grouped = payload.optJSONArray("grouped_options") ?: emptyJsonArray()
+            buildList {
+                for (i in 0 until grouped.size) {
+                    val group = grouped.optJSONObject(i) ?: continue
+                    val groupId = group.optString("order_group_id").trim()
+                    val ids = idArray(group.optJSONArray("ids_order"))
+                    val items = ids.map { id ->
+                        val opt = groupOptions[groupId]?.options?.firstOrNull { it.id == id } ?: optionById[id]
+                        optionText(opt, id)
+                    }
+                    if (items.isNotEmpty()) {
+                        add("Группа ${i + 1}: ${items.joinToString(", ")}")
+                    }
+                }
+            }
+        }
+
+        "answer/match" -> {
+            parseMatch(payload).entries.map { (src, dst) ->
+                "${optionText(optionById[src], src)} -> ${optionText(optionById[dst], dst)}"
+            }
+        }
+
+        "answer/groups" -> {
+            val grouped = payload.optJSONArray("groups") ?: emptyJsonArray()
+            buildList {
+                for (i in 0 until grouped.size) {
+                    val group = grouped.optJSONObject(i) ?: continue
+                    val groupId = group.optString("order_group_id").ifBlank { group.optString("group_id") }
+                    val ids = idArray(group.optJSONArray("options_ids") ?: group.optJSONArray("ids"))
+                    val groupLabel = optionById[groupId]?.label()?.takeIf { it.isNotBlank() } ?: "Группа ${i + 1}"
+                    val items = ids.map { id -> optionText(optionById[id], id) }
+                    if (items.isNotEmpty()) add("$groupLabel: ${items.joinToString(", ")}")
+                }
+            }
+        }
+
+        "answer/inline/choice/single", "answer/gap/match/text",
+        "answer/text/line_highlighting/match" -> {
+            val choices = parseInlineChoices(answer)
+            val selected = inlineSelections(payload)
+            choices.mapNotNull { choice ->
+                val optionId = selected[choice.positionId] ?: return@mapNotNull null
+                val option = choice.options.firstOrNull { it.id == optionId } ?: optionById[optionId]
+                "${choice.position}. ${optionText(option, optionId)}"
+            }
+        }
+
+        "answer/gap/text/input" -> {
+            gapAnswers(payload, answer.optJSONArray("text_position"))
+                .filter { it.values.isNotEmpty() }
+                .map { "${it.index + 1}. ${it.values.joinToString(" / ")}" }
+        }
+
+        "answer/gap/match/background/image/selection" -> {
+            val positions = imageGapPositions(answer)
+            val selected = imageGapSelection(payload, positions)
+            if (selected.isNotEmpty()) listOf(selected.joinToString(", ")) else emptyList()
+        }
+
+        "answer/string/multiple" -> {
+            val answers = payload.optJSONArray("answers") ?: emptyJsonArray()
+            buildList {
+                for (i in 0 until answers.size) {
+                    val item = answers.optJSONObject(i) ?: continue
+                    addAll(idArray(item.optJSONArray("strings")))
+                }
+            }
+        }
+
+        "answer/number", "answer/number/interval", "answer/string", "answer/free" -> textAnswers(payload)
+
+        else -> resultTextValues(payload)
+    }
 }

@@ -94,6 +94,8 @@ fun HomeworkScreen(viewModel: MeshMainViewModel) {
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val hideCompletedHomework by viewModel.hideCompletedHomework.collectAsState()
     val pendingHomeworkScrollId by viewModel.pendingHomeworkScrollId.collectAsState()
+    val homeworkTabsOrder by viewModel.homeworkTabsOrder.collectAsState()
+    val homeworkDefaultTab by viewModel.homeworkDefaultTab.collectAsState()
 
     HomeworkContent(
         homeworkList = homeworkList,
@@ -103,7 +105,9 @@ fun HomeworkScreen(viewModel: MeshMainViewModel) {
         onClearPendingScroll = { viewModel.clearPendingHomeworkScrollId() },
         onRefresh = { viewModel.refreshData() },
         onToggleHomework = { viewModel.toggleHomework(it) },
-        onOpenHomeworkDetails = { viewModel.openHomeworkDetails(it) }
+        onOpenHomeworkDetails = { viewModel.openHomeworkDetails(it) },
+        filters = homeworkTabsOrder,
+        initialFilter = homeworkDefaultTab
     )
 }
 
@@ -118,10 +122,10 @@ fun HomeworkContent(
     onRefresh: () -> Unit,
     onToggleHomework: (String) -> Unit,
     onOpenHomeworkDetails: (HomeworkItem) -> Unit,
+    filters: List<String> = listOf("На сегодня", "На завтра", "Все", "Прошлые", "Активные", "с ЦДЗ"),
     initialFilter: String = "На завтра"
 ) {
-    var filter by remember { mutableStateOf(initialFilter) }
-    val filters = remember { listOf("На сегодня", "На завтра", "Все", "Прошлые", "Активные", "с ЦДЗ") }
+    var filter by remember(initialFilter) { mutableStateOf(initialFilter) }
     val nextSchoolDayInfo = remember { computeNextSchoolDayInfo() }
     val todayIso = remember {
         kotlinx.datetime.Clock.System.now()
