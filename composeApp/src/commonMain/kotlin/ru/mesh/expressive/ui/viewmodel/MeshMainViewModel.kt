@@ -3414,6 +3414,26 @@ class MeshMainViewModel(
         }
     }
 
+    suspend fun refreshActiveTestLaunchUrl(): String? {
+        val raw = lastTestRawUrl?.takeIf { it.isNotBlank() } ?: return null
+        val resolvedUrl = runCatching {
+            repository.resolveTestLaunchUrl(
+                rawUrl = raw,
+                homeworkEntryId = lastTestHomeworkEntryId,
+                materialUuid = lastTestMaterialUuid,
+                lessonId = lastTestLessonId,
+            )
+        }.getOrDefault(raw)
+        val effectiveUrl = resolvedUrl.ifBlank { raw }
+        val nativeTargetUrl = ru.mesh.expressive.data.repository.CdzSolveClient.resolveNativeTargetUrl(
+            sessionManager = sessionManager,
+            startUrl = effectiveUrl
+        )
+        return nativeTargetUrl
+            ?: ru.mesh.expressive.data.repository.CdzSolveClient.derivePageUrl(effectiveUrl)
+            ?: effectiveUrl
+    }
+
     fun closeCdzSolve() {
         _activeCdzSolve.value = null
         refreshGamificationWorksIfNeeded()

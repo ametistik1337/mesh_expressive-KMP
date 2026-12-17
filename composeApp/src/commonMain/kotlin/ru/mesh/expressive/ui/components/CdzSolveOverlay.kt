@@ -37,6 +37,7 @@ fun CdzSolveOverlay(viewModel: MeshMainViewModel) {
         CdzSolveViewModel(
             sessionManager = viewModel.sessionManager,
             startUrl = current.url,
+            refreshLaunchUrl = { viewModel.refreshActiveTestLaunchUrl() },
         )
     }
     DisposableEffect(solveViewModel) {
