@@ -55,7 +55,7 @@ actual fun getOsTypeName(): String = "android"
 
 actual fun getOsVersionName(): String = "14"
 
-actual fun getCurrentAppVersion(): String = "2.9.4"
+actual fun getCurrentAppVersion(): String = "3.0.1"
 
 actual fun sha256(bytes: ByteArray): ByteArray {
     return MessageDigest.getInstance("SHA-256").digest(bytes)

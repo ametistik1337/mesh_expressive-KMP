@@ -53,7 +53,7 @@ actual fun getOsVersionName(): String = UIDevice.currentDevice.systemVersion.ifB
 
 actual fun getCurrentAppVersion(): String {
     val version = NSBundle.mainBundle.infoDictionary?.get("CFBundleShortVersionString") as? String
-    return version?.takeIf { it.isNotBlank() } ?: "2.9.7"
+    return version?.takeIf { it.isNotBlank() } ?: "3.0.1"
 }
 
 actual fun sha256(bytes: ByteArray): ByteArray {

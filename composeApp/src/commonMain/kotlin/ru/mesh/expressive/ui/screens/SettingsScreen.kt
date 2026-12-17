@@ -1620,7 +1620,7 @@ fun SettingsScreen(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                 ) {
                     Text(
-                        text = "Дневник МЭШ Expressive • v2.9.4",
+                        text = "Дневник МЭШ Expressive • v${ru.mesh.expressive.data.remote.getCurrentAppVersion()}",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
