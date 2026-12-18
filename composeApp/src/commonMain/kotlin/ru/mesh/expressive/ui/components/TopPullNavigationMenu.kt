@@ -804,11 +804,20 @@ private fun TopMenuProfileHeader(
                 }
             }
             Spacer(modifier = Modifier.width(8.dp))
+            val configInteraction = remember { MutableInteractionSource() }
+            val (configShape, configPress) = rememberM3PressMorphShape(configInteraction, CircleShape)
             Surface(
                 onClick = onOpenConfig,
-                shape = CircleShape,
+                interactionSource = configInteraction,
+                shape = configShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 1f),
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier
+                    .size(36.dp)
+                    .graphicsLayer {
+                        val s = 1f - 0.04f * configPress.value.coerceIn(0f, 1.15f)
+                        scaleX = s
+                        scaleY = s
+                    }
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -820,11 +829,20 @@ private fun TopMenuProfileHeader(
                 }
             }
             Spacer(modifier = Modifier.width(6.dp))
+            val closeInteraction = remember { MutableInteractionSource() }
+            val (closeShape, closePress) = rememberM3PressMorphShape(closeInteraction, CircleShape)
             Surface(
                 onClick = onCloseClick,
-                shape = CircleShape,
+                interactionSource = closeInteraction,
+                shape = closeShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 1f),
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier
+                    .size(36.dp)
+                    .graphicsLayer {
+                        val s = 1f - 0.04f * closePress.value.coerceIn(0f, 1.15f)
+                        scaleX = s
+                        scaleY = s
+                    }
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(

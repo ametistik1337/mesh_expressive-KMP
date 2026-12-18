@@ -61,6 +61,28 @@ jobs:
             composeApp/build/bin/iosArm64/releaseFramework/ComposeApp.framework
           test -n "$(find iosApp/build/resources/compose-resources -type f -name '*.ttf' -print -quit)"
 
+      - name: Sync iOS Version Metadata
+        id: version
+        run: |
+          VERSION=$(grep -E '^[[:space:]]*versionName[[:space:]]*=' composeApp/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION_CODE=$(grep -E '^[[:space:]]*versionCode[[:space:]]*=' composeApp/build.gradle.kts | head -n1 | sed -E 's/.*=[[:space:]]*([0-9]+).*/\1/')
+          test -n "$VERSION" || { echo "Failed to parse versionName from composeApp/build.gradle.kts" >&2; exit 1; }
+          test -n "$VERSION_CODE" || { echo "Failed to parse versionCode from composeApp/build.gradle.kts" >&2; exit 1; }
+          VERSION="$VERSION" VERSION_CODE="$VERSION_CODE" python3 - <<'PY'
+          import os, plistlib
+          path = "iosApp/iosApp/Info.plist"
+          with open(path, "rb") as f:
+              data = plistlib.load(f)
+          data["CFBundleShortVersionString"] = os.environ["VERSION"]
+          data["CFBundleVersion"] = os.environ["VERSION_CODE"]
+          data["CFBundleDisplayName"] = "МЭШ Expressive"
+          with open(path, "wb") as f:
+              plistlib.dump(data, f, sort_keys=False)
+          print(f"Synced Info.plist to {data['CFBundleShortVersionString']} ({data['CFBundleVersion']})")
+          PY
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+
       - name: Generate Xcode Project
         working-directory: iosApp
         run: xcodegen generate
@@ -77,6 +99,9 @@ jobs:
             -sdk iphoneos \
             -destination "generic/platform=iOS" \
             -archivePath "$PWD/build/MeshExpressive.xcarchive" \
+            MARKETING_VERSION="${{ steps.version.outputs.version }}" \
+            CURRENT_PROJECT_VERSION="${{ steps.version.outputs.version_code }}" \
+            PRODUCT_BUNDLE_IDENTIFIER="ru.mesh.expressive" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
@@ -84,13 +109,17 @@ jobs:
       - name: Package Unsigned IPA
         id: package
         run: |
-          VERSION=$(grep -E 'versionName\s*=' composeApp/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION="${{ steps.version.outputs.version }}"
+          VERSION_CODE="${{ steps.version.outputs.version_code }}"
+          EXPECTED_BUNDLE_ID="ru.mesh.expressive"
+          EXPECTED_DISPLAY_NAME="МЭШ Expressive"
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && -n "${{ inputs.tag }}" ]]; then
             TAG_NAME="${{ inputs.tag }}"
           fi
           IPA_NAME="MeshExpressive-${VERSION}-ios.ipa"
 
+          rm -rf build/ipa "build/$IPA_NAME" "build/$IPA_NAME.sha256"
           mkdir -p build/ipa/Payload
           cp -R iosApp/build/MeshExpressive.xcarchive/Products/Applications/MeshExpressive.app build/ipa/Payload/
           (cd build/ipa && zip -qry "../$IPA_NAME" Payload)
@@ -101,7 +130,29 @@ jobs:
             grep -Fx "Payload/MeshExpressive.app/${resource#iosApp/build/resources/}" build/ipa/entries.txt
           done < <(find iosApp/build/resources/compose-resources -type f)
           unzip -p "build/$IPA_NAME" Payload/MeshExpressive.app/Info.plist > build/ipa/Info.plist
-          /usr/libexec/PlistBuddy -c "Print :CFBundleIcons" build/ipa/Info.plist >/dev/null
+          VERSION="$VERSION" VERSION_CODE="$VERSION_CODE" EXPECTED_BUNDLE_ID="$EXPECTED_BUNDLE_ID" EXPECTED_DISPLAY_NAME="$EXPECTED_DISPLAY_NAME" python3 - <<'PY'
+          import os, plistlib, sys
+          with open("build/ipa/Info.plist", "rb") as f:
+              info = plistlib.load(f)
+          expected = {
+              "CFBundleShortVersionString": os.environ["VERSION"],
+              "CFBundleVersion": os.environ["VERSION_CODE"],
+              "CFBundleIdentifier": os.environ["EXPECTED_BUNDLE_ID"],
+              "CFBundleDisplayName": os.environ["EXPECTED_DISPLAY_NAME"],
+          }
+          print(
+              f"IPA Info.plist: id={info.get('CFBundleIdentifier')} "
+              f"version={info.get('CFBundleShortVersionString')} "
+              f"build={info.get('CFBundleVersion')} "
+              f"name={info.get('CFBundleDisplayName')}"
+          )
+          if "CFBundleIcons" not in info:
+              sys.exit("Missing CFBundleIcons in IPA Info.plist")
+          for key, want in expected.items():
+              got = str(info.get(key, ""))
+              if got != want:
+                  sys.exit(f"{key} mismatch: got {got!r}, expected {want!r}")
+          PY
           shasum -a 256 "build/$IPA_NAME" | tee "build/$IPA_NAME.sha256"
 
           echo "ipa_path=build/$IPA_NAME" >> "$GITHUB_OUTPUT"

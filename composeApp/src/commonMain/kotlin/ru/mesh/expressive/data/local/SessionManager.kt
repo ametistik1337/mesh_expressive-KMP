@@ -582,6 +582,10 @@ class SessionManager(
         get() = settings.getBoolean("show_college_icons", true)
         set(value) = settings.putBoolean("show_college_icons", value)
 
+    var mergeCollegePairs: Boolean
+        get() = settings.getBoolean("merge_college_pairs", true)
+        set(value) = settings.putBoolean("merge_college_pairs", value)
+
     var showScheduleTeacher: Boolean
         get() = settings.getBoolean("show_schedule_teacher", true)
         set(value) = settings.putBoolean("show_schedule_teacher", value)

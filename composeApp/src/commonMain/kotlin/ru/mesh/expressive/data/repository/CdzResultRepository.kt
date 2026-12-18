@@ -292,7 +292,7 @@ class CdzResultRepository(
         return profiles.mapNotNull { it as? JsonObject }
     }
 
-    private fun parseResult(response: CdzAttemptResultResponse): CdzResultData {
+    internal fun parseResult(response: CdzAttemptResultResponse): CdzResultData {
         val info = response.attemptInfo?.let(::toInfoView)
         val taskDtos = response.results.orEmpty()
             .flatMapIndexed { groupIndex, group ->
@@ -349,9 +349,9 @@ class CdzResultRepository(
 
     private fun toTaskView(number: Int, task: CdzResultTaskDto): CdzResultTaskView {
         val question = (task.questionElements as? JsonArray) ?: JsonArray(emptyList())
-        val answer = task.answer ?: JsonObject(emptyMap())
-        val userAnswer = task.userAnswer
-        val feedback = task.feedback
+        val answer = (task.answer as? JsonObject) ?: JsonObject(emptyMap())
+        val userAnswer = task.userAnswer as? JsonObject
+        val feedback = task.feedback as? JsonObject
         val status = feedback?.string("correctness")?.takeIf { it.isNotBlank() }
             ?: task.status?.trim()?.takeIf { it.isNotBlank() }
         val awaitingReview = status.equals("AWAIT_FOR_REVIEW", ignoreCase = true) ||
@@ -365,7 +365,7 @@ class CdzResultRepository(
             answer = answer,
             userAnswer = userAnswer,
             feedback = feedback,
-            feedbackText = feedbackText(task.feedback)
+            feedbackText = feedbackText(feedback)
         )
     }
 

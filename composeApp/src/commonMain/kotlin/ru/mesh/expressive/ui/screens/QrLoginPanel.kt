@@ -8,13 +8,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
+import ru.mesh.expressive.ui.components.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import ru.mesh.expressive.ui.components.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import ru.mesh.expressive.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,8 +63,8 @@ private const val QR_REDIRECT_URI = "$QR_SCHOOL/v3/auth/sudir/callback"
 private const val QR_CLIENT_ID = "dnevnik.mos.ru"
 private const val QR_SCOPE =
     "openid profile birthday contacts snils blitz_user_rights blitz_change_password offline_access"
-private const val QR_USER_AGENT =
-    "Mozilla/5.0 (X11; Linux x86_64; rv:159.0) Gecko/20100101 Firefox/159.0"
+private val QR_USER_AGENT: String
+    get() = ru.mesh.expressive.data.remote.MeshAntiFraudGuard.browserUserAgent
 private const val QR_HTML_ACCEPT =
     "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
 private const val QR_JSON_ACCEPT = "application/json, text/javascript, */*; q=0.01"

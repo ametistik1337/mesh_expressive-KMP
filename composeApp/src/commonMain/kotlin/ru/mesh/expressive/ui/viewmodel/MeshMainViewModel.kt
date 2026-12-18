@@ -74,6 +74,8 @@ data class CdzSolveLaunch(
     val url: String,
     val title: String,
     val nonce: Long,
+    val materialUuid: String? = null,
+    val homeworkEntryId: Long? = null,
 )
 
 enum class DashboardDay {
@@ -398,6 +400,9 @@ class MeshMainViewModel(
 
     private val _showCollegeIcons = MutableStateFlow(sessionManager.showCollegeIcons)
     val showCollegeIcons: StateFlow<Boolean> = _showCollegeIcons.asStateFlow()
+
+    private val _mergeCollegePairs = MutableStateFlow(sessionManager.mergeCollegePairs)
+    val mergeCollegePairs: StateFlow<Boolean> = _mergeCollegePairs.asStateFlow()
 
     private val _showScheduleTeacher = MutableStateFlow(sessionManager.showScheduleTeacher)
     val showScheduleTeacher: StateFlow<Boolean> = _showScheduleTeacher.asStateFlow()
@@ -963,6 +968,11 @@ class MeshMainViewModel(
             res.onSuccess { token ->
                 val safeToken = token.takeIf { it.isNotBlank() }
                 if (safeToken != null) {
+                    val oauthProfileId = sessionManager.profileId.takeIf { it.isNotBlank() }
+                    sessionManager.clearSessionIdentity(clearProfileId = oauthProfileId == null)
+                    if (oauthProfileId != null) {
+                        sessionManager.profileId = oauthProfileId
+                    }
                     setCookieSessionLogin(false)
                     saveAuthToken(safeToken)
                     onSuccess()
@@ -991,28 +1001,6 @@ class MeshMainViewModel(
         saveAuthToken(token)
     }
 
-    private fun tryCookieRefreshOrFail() {
-        val raw = sessionManager.authCookies
-        if (raw.isNullOrBlank()) {
-            onTokenRefreshFailed()
-            return
-        }
-        viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val jar = CookieRefresh.parseJar(raw)
-                    CookieRefresh.refresh(jar)
-                }.getOrNull()
-            }
-            if (result != null) {
-                sessionManager.authCookies = CookieRefresh.jarToJson(result.jar)
-                onTokenRefreshSuccess(result.token)
-            } else {
-                onTokenRefreshFailed()
-            }
-        }
-    }
-
     private val _isTokenRefreshing = MutableStateFlow(false)
     val isTokenRefreshing: StateFlow<Boolean> = _isTokenRefreshing.asStateFlow()
 
@@ -1027,26 +1015,44 @@ class MeshMainViewModel(
     @Volatile
     private var consecutivePostRefresh401Count: Int = 0
 
-    fun triggerTokenRefresh() {
+    fun triggerTokenRefresh(fromUnauthorizedEvent: Boolean = false) {
         if (!sessionManager.isLoggedIn || _isTokenRefreshing.value) return
         _isTokenRefreshing.value = true
         _isTokenRefreshOverlayDismissed.value = false
         viewModelScope.launch {
-            val res = if (selectedRegion.value.isGosuslugiProvider) {
-                gosuslugiAuthManager.refreshSession()
+            val outcome = withContext(Dispatchers.IO) {
+                repository.refreshTokenWithOutcome(force = !fromUnauthorizedEvent)
+            }
+            val safeToken = outcome.newToken?.takeIf { it.isNotBlank() }
+            if (safeToken != null) {
+                onTokenRefreshSuccess(safeToken)
+            } else if (outcome.networkError || (!fromUnauthorizedEvent && ru.mesh.expressive.data.local.TokenUtils.isTokenValidAndNotExpired(sessionManager.authToken))) {
+                _isTokenRefreshing.value = false
+                repository.loadCachedData()
             } else {
-                oauthManager.refreshTokens()
+                onTokenRefreshFailed()
             }
-            res.onSuccess { newToken ->
-                val safeToken = newToken?.takeIf { it.isNotBlank() }
-                if (safeToken != null) {
-                    onTokenRefreshSuccess(safeToken)
-                } else {
-                    tryCookieRefreshOrFail()
-                }
-            }.onFailure {
-                tryCookieRefreshOrFail()
+        }
+    }
+
+    /**
+     * Вызывается при возврате приложения на передний план:
+     * если токен уже подошёл к окну обновления (<= 3 мин до exp по официальному клиенту),
+     * запускает тихое обновление без ожидания 401 от сервера.
+     */
+    fun onAppForegrounded() {
+        if (!sessionManager.isLoggedIn) return
+        val region = selectedRegion.value
+        if (region.isGosuslugiProvider) {
+            val epguToken = sessionManager.epguAccessToken
+            if (!epguToken.isNullOrBlank() && ru.mesh.expressive.data.local.TokenUtils.isJwtExpired(epguToken)) {
+                refreshData(force = false)
             }
+            return
+        }
+        val token = ru.mesh.expressive.data.local.TokenUtils.normalizeRawToken(sessionManager.authToken)
+        if (token.isNotBlank() && ru.mesh.expressive.data.local.TokenUtils.isJwtExpired(token)) {
+            refreshData(force = false)
         }
     }
 
@@ -1096,6 +1102,14 @@ class MeshMainViewModel(
             }
         }
         viewModelScope.launch {
+            repository.tokenRefreshedEvent.collect {
+                lastAutoRefreshSuccessMs = Clock.System.now().toEpochMilliseconds()
+                consecutivePostRefresh401Count = 0
+                _isTokenRefreshing.value = false
+                _showReAuthDialog.value = false
+            }
+        }
+        viewModelScope.launch {
             repository.unauthorizedEvent.collect {
                 val now = Clock.System.now().toEpochMilliseconds()
                 if (now - lastAutoRefreshSuccessMs < 60_000L) {
@@ -1112,7 +1126,7 @@ class MeshMainViewModel(
                     _showReAuthDialog.value = true
                     return@collect
                 }
-                triggerTokenRefresh()
+                triggerTokenRefresh(fromUnauthorizedEvent = true)
             }
         }
         viewModelScope.launch {
@@ -2362,6 +2376,11 @@ class MeshMainViewModel(
         _showCollegeIcons.value = enabled
     }
 
+    fun toggleMergeCollegePairs(enabled: Boolean) {
+        sessionManager.mergeCollegePairs = enabled
+        _mergeCollegePairs.value = enabled
+    }
+
     fun toggleShowScheduleTeacher(enabled: Boolean) {
         sessionManager.showScheduleTeacher = enabled
         _showScheduleTeacher.value = enabled
@@ -2446,7 +2465,11 @@ class MeshMainViewModel(
 
     fun saveAuthToken(token: String) {
         if (sessionManager.authToken != token) {
-            sessionManager.clearSessionIdentity(clearProfileId = true)
+            val preservedProfileId = sessionManager.profileId.takeIf { it.isNotBlank() }
+            sessionManager.clearSessionIdentity(clearProfileId = preservedProfileId == null)
+            if (preservedProfileId != null) {
+                sessionManager.profileId = preservedProfileId
+            }
         }
         sessionManager.authToken = token
         _currentTab.value = resolveStartTab()
@@ -2845,8 +2868,9 @@ class MeshMainViewModel(
         val hasUnenrichedTestUrl = normalizedHomework.testMaterials.any { item ->
             val u = item.url.orEmpty()
             u.isBlank() ||
-                (u.contains("/launcher/") && !u.contains("context=") && !u.contains("registration=")) ||
-                (!u.contains("/launcher/") && u.contains("uchebnik.mos.ru/cms/materials/"))
+                !u.contains("context=") ||
+                !u.contains("registration=") ||
+                (item.homeworkEntryId == null && !u.contains("gosuslugi.ru"))
         }
         val needsMaterialsFetch = forceRefresh ||
             hasMisclassifiedTestInFiles ||
@@ -2898,7 +2922,50 @@ class MeshMainViewModel(
                             resolvedFiles = (resolvedFiles + hwFiles).distinctBy { "${it.title}_${it.url}" }
                         }
                         if (hwTests.isNotEmpty()) {
-                            resolvedTests = (hwTests + resolvedTests).distinctBy { "${it.title}_${it.url}" }
+                            // Предпочитаем ссылки из lessonDetails (с homeworkEntryId и context/registration),
+                            // чтобы незаполненные ссылки из fetchHomeworkMaterials не затирали их.
+                            val merged = LinkedHashMap<String, ru.mesh.expressive.data.model.LessonMaterialItem>()
+                            fun mergeKey(item: ru.mesh.expressive.data.model.LessonMaterialItem): String =
+                                item.materialUuid?.takeIf { it.isNotBlank() }?.lowercase()
+                                    ?: "${item.title.trim().lowercase()}_${item.typeName.trim().lowercase()}"
+                            fun urlScore(item: ru.mesh.expressive.data.model.LessonMaterialItem): Int {
+                                val u = item.url.orEmpty()
+                                return when {
+                                    u.contains("context=") && u.contains("registration=") -> 3
+                                    item.homeworkEntryId != null && item.homeworkEntryId > 0L -> 2
+                                    u.isNotBlank() -> 1
+                                    else -> 0
+                                }
+                            }
+                            for (item in (resolvedTests + hwTests)) {
+                                val key = mergeKey(item)
+                                val prev = merged[key]
+                                if (prev == null) {
+                                    merged[key] = item
+                                } else {
+                                    val winner = if (urlScore(item) > urlScore(prev)) item else prev
+                                    val loser = if (winner === item) prev else item
+                                    val mergedDone = winner.isDone || loser.isDone
+                                    val mergedNeedsReview = winner.needsReview || loser.needsReview
+                                    val serverConfirmed = (winner.isDone && !winner.isCached) ||
+                                        (loser.isDone && !loser.isCached) ||
+                                        (winner.needsReview && !winner.isCached) ||
+                                        (loser.needsReview && !loser.isCached)
+                                    val winnerHasResult = winner.isDone || winner.needsReview || !winner.resultScoreText.isNullOrBlank()
+                                    val mergedScore = winner.resultScoreText ?: loser.resultScoreText
+                                    val mergedCached = !serverConfirmed && mergedDone &&
+                                        if (winnerHasResult) winner.isCached else loser.isCached
+                                    merged[key] = winner.copy(
+                                        isDone = mergedDone,
+                                        needsReview = mergedNeedsReview,
+                                        resultScoreText = mergedScore,
+                                        homeworkEntryId = winner.homeworkEntryId ?: loser.homeworkEntryId,
+                                        materialUuid = winner.materialUuid ?: loser.materialUuid,
+                                        isCached = mergedCached,
+                                    )
+                                }
+                            }
+                            resolvedTests = merged.values.toList()
                         }
                     }
 
@@ -2923,6 +2990,7 @@ class MeshMainViewModel(
                             val mergedFiles = if (fetchedFromServer || hasMisclassifiedTestInFiles) finalFiles else finalFiles.ifEmpty { current.teacherFiles }
                             val (safeFiles, safeTests) = ru.mesh.expressive.data.repository.partitionTestAndFileMaterials(mergedFiles, mergedTests)
                             _selectedHomeworkForDetails.value = current.copy(
+                                homeworkEntryId = current.homeworkEntryId ?: safeTests.firstNotNullOfOrNull { it.homeworkEntryId },
                                 lessonId = current.lessonId ?: lessonId,
                                 teacherFiles = safeFiles,
                                 testMaterials = safeTests,
@@ -3353,7 +3421,9 @@ class MeshMainViewModel(
                 _activeCdzSolve.value = CdzSolveLaunch(
                     url = nativeTargetUrl ?: effectiveUrl,
                     title = title,
-                    nonce = cdzSolveNonce
+                    nonce = cdzSolveNonce,
+                    materialUuid = materialUuid,
+                    homeworkEntryId = homeworkEntryId,
                 )
             }
         }

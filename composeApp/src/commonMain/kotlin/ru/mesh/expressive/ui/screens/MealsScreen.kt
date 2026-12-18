@@ -19,6 +19,8 @@ import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.RestaurantMenu
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
+import ru.mesh.expressive.ui.components.Button
+import ru.mesh.expressive.ui.components.FilledTonalButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -367,12 +369,36 @@ fun MealsScreen(viewModel: MeshMainViewModel) {
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
+                            if (tx.items.size > 1 || (tx.items.size == 1 && tx.items.first().amount > 1)) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    tx.items.forEach { item ->
+                                        val qtyPrefix = if (item.amount > 1) "${item.amount} × " else ""
+                                        val unitPrice = item.priceRub?.takeIf { it > 0.0 }?.let { p ->
+                                            val totalItem = p * item.amount.coerceAtLeast(1)
+                                            if (item.amount > 1) {
+                                                " (${formatDecimal(p, 2)} ₽/шт · ${formatDecimal(totalItem, 2)} ₽)"
+                                            } else {
+                                                " (${formatDecimal(p, 2)} ₽)"
+                                            }
+                                        }.orEmpty()
+                                        Text(
+                                            text = "$qtyPrefix${item.name}$unitPrice",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
                             Text(
                                 text = tx.timestamp,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+
+                        Spacer(modifier = Modifier.width(12.dp))
 
                         Text(
                             text = when {

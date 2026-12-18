@@ -59,6 +59,60 @@ data class RegionConfig(
     val supportsMoscowExclusiveFeatures: Boolean
         get() = isMoscowRegion && !isCollege
 
+    val campusCardRechargeUrl: String
+        get() = "https://newpay.mos.ru/services/PIP"
+
+    val supportsCampusCardQr: Boolean
+        get() = isMoscowRegion && !isCollege
+
+    val supportsCampusCardTab: Boolean
+        get() = supportsCampusCardQr
+
+    val supportsMealsTab: Boolean
+        get() = !isGosuslugiProvider
+
+    val supportsAttendanceTab: Boolean
+        get() = !isGosuslugiProvider
+
+    val supportsClassmatesTab: Boolean
+        get() = !isGosuslugiProvider && !isCollege
+
+    val supportsCirclesTab: Boolean
+        get() = !isGosuslugiProvider
+
+    val supportsSoftSkillsTab: Boolean
+        get() = !isGosuslugiProvider
+
+    val supportsWorkbookTab: Boolean
+        get() = !isGosuslugiProvider
+
+    val supportsEventsFeedTab: Boolean
+        get() = !isGosuslugiProvider
+
+    val supportsGamificationTabs: Boolean
+        get() = !isGosuslugiProvider && !isCollege
+
+    val supportsRatingTab: Boolean
+        get() = !isGosuslugiProvider && !isCollege
+
+    val supportsCollegeTabs: Boolean
+        get() = isCollege
+
+    fun isDrawerTabSupported(tabName: String): Boolean = when (tabName) {
+        "STUDENT_CARD", "GRADEBOOK" -> supportsCollegeTabs
+        "MEALS" -> supportsMealsTab
+        "MOSKVENOK" -> supportsCampusCardTab
+        "ATTENDANCE" -> supportsAttendanceTab
+        "CLASSMATES" -> supportsClassmatesTab
+        "CIRCLES" -> supportsCirclesTab
+        "SOFT_SKILLS" -> supportsSoftSkillsTab
+        "WORKBOOK" -> supportsWorkbookTab
+        "EVENTS_FEED" -> supportsEventsFeedTab
+        "GIFTS", "TOURNAMENTS" -> supportsGamificationTabs
+        "RATING" -> supportsRatingTab
+        else -> true
+    }
+
     /**
      * QR-вход через login.mos.ru выдаёт токен только для московского школьного
      * контура (client_id=dnevnik.mos.ru). В регионах и колледже кнопку нельзя

@@ -35,6 +35,12 @@ object CdzSessionBootstrap {
         "email phone profile oic_given_name oic_family_name oic_middle_name oic_birthdate"
     private const val ROLE = "student"
     private const val RGN = "77"
+    private const val RGN_COLLEGE = "7701"
+
+    internal fun normalizeLibraryRgn(rgn: String): String {
+        val trimmed = rgn.trim()
+        return if (trimmed.isBlank() || trimmed == RGN_COLLEGE) RGN else trimmed
+    }
 
     private val META_REFRESH_1 = Regex(
         "<meta[^>]+http-equiv\\s*=\\s*[\"']?refresh[\"']?[^>]*content\\s*=\\s*[\"']([^\"']+)[\"']",
@@ -48,13 +54,37 @@ object CdzSessionBootstrap {
 
     internal data class Result(val token: String?, val cookies: Map<String, String>)
 
-    internal fun authorizeUrl(state: String): String {
+    fun libraryOAuthEntryUrl(
+        rgn: String = RGN,
+        role: String = "2:1",
+        backUrl: String = "/exam/"
+    ): String {
+        val regionCode = normalizeLibraryRgn(rgn)
+        val normalizedRole = role.ifBlank { "2:1" }
+        return "$BASE/authenticate?" + query(
+            "backurl" to backUrl.ifBlank { "/exam/" },
+            "role" to normalizedRole,
+            "rgn" to regionCode
+        )
+    }
+
+    internal fun authorizeUrl(
+        state: String,
+        schoolBaseUrl: String = SCHOOL,
+        rgn: String = RGN,
+        role: String = ROLE
+    ): String {
+        val school = schoolBaseUrl.trimEnd('/').ifBlank { SCHOOL }
+        val regionCode = normalizeLibraryRgn(rgn)
+        val isMoscow = regionCode == RGN &&
+            ParsedUrl.parse(school).host.contains("school.mos.ru", ignoreCase = true)
+        val oauthPath = if (isMoscow) "/v1/oauth/sudir/authorize" else "/v1/oauth/authorize"
         val redirect = "$BASE/authenticate?" + query(
             "backurl" to "/exam/",
-            "role" to ROLE,
-            "rgn" to RGN
+            "role" to role.ifBlank { ROLE },
+            "rgn" to regionCode
         )
-        return "$SCHOOL/v1/oauth/sudir/authorize?" + query(
+        return "$school$oauthPath?" + query(
             "client_id" to "library",
             "scope" to SCOPE,
             "response_type" to "code",
@@ -64,13 +94,21 @@ object CdzSessionBootstrap {
         )
     }
 
-    internal fun callbackUrl(state: String, code: String): String =
-        "$BASE/acl/api/session/callback?" + query(
+    internal fun callbackUrl(
+        state: String,
+        code: String,
+        rgn: String = RGN,
+        role: String = ROLE,
+        v2: Boolean = true
+    ): String {
+        val path = if (v2) "/acl/api/session/v2/callback" else "/acl/api/session/callback"
+        return "$BASE$path?" + query(
             "state" to state,
             "code" to code,
-            "rgn" to RGN,
-            "aupd_current_role" to ROLE
+            "rgn" to normalizeLibraryRgn(rgn),
+            "aupd_current_role" to role.ifBlank { ROLE }
         )
+    }
 
     internal fun metaRefreshUrl(html: String): String? {
         val head = META_REFRESH_1.find(html)?.groupValues?.getOrNull(1)
@@ -96,11 +134,14 @@ object CdzSessionBootstrap {
     @OptIn(ExperimentalUuidApi::class)
     internal suspend fun bootstrap(
         cookies: MutableMap<String, String>,
-        client: HttpClient
+        client: HttpClient,
+        schoolBaseUrl: String = SCHOOL,
+        rgn: String = RGN
     ): Result? = withContext(Dispatchers.IO) {
         if (cookies.isEmpty()) return@withContext null
+        val normalizedRgn = normalizeLibraryRgn(rgn)
         val state = Uuid.random().toString().replace("-", "")
-        var current = authorizeUrl(state)
+        var current = authorizeUrl(state, schoolBaseUrl = schoolBaseUrl, rgn = normalizedRgn)
         var code: String? = null
         var callbackState: String? = null
 
@@ -122,12 +163,20 @@ object CdzSessionBootstrap {
         val freshState = callbackState ?: return@withContext null
         if (freshState != state) return@withContext null
 
-        val callback = get(
+        var callback = get(
             client,
-            callbackUrl(freshState, freshCode),
+            callbackUrl(freshState, freshCode, rgn = normalizedRgn, v2 = true),
             cookies,
             "application/json, text/plain, */*"
         ) ?: return@withContext null
+        if (callback.status == 404 || callback.status == 405) {
+            callback = get(
+                client,
+                callbackUrl(freshState, freshCode, rgn = normalizedRgn, v2 = false),
+                cookies,
+                "application/json, text/plain, */*"
+            ) ?: return@withContext null
+        }
         if (callback.status !in 200..299) return@withContext null
 
         val body = callback.body.trim()

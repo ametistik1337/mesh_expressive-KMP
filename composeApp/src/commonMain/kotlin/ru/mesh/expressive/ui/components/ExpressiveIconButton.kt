@@ -280,9 +280,26 @@ fun ExpressiveIconButton(
         }
     }
 
+    val (morphShape, pressProgress) = rememberM3PressMorphShape(
+        interactionSource = interactionSource,
+        baseShape = shape,
+        enabled = enabled
+    )
+    val pressTint = if (containerColor == Color.Unspecified) {
+        resolvedContentColor.copy(alpha = 0.09f * pressProgress.value.coerceIn(0f, 1f))
+    } else {
+        Color.Transparent
+    }
+
     Box(
         modifier = modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .graphicsLayer {
+                val p = pressProgress.value.coerceIn(0f, 1.15f)
+                val s = 1f - 0.04f * p
+                scaleX = s
+                scaleY = s
+            }
             .onGloballyPositioned { coords ->
                 val bounds = coords.boundsInWindow()
                 expandUpwards = bounds.center.y > screenHeightPx * 0.55f
@@ -291,9 +308,15 @@ fun ExpressiveIconButton(
                     anchorHeightPx = coords.size.height
                 }
             }
-            .clip(shape)
-            .then(if (containerColor != Color.Unspecified) Modifier.background(containerColor, shape) else Modifier)
-            .then(if (border != null) Modifier.border(border, shape) else Modifier)
+            .clip(morphShape)
+            .then(
+                if (containerColor != Color.Unspecified) {
+                    Modifier.background(containerColor, morphShape)
+                } else {
+                    Modifier.background(pressTint, morphShape)
+                }
+            )
+            .then(if (border != null) Modifier.border(border, morphShape) else Modifier)
             .combinedClickable(
                 enabled = enabled,
                 interactionSource = interactionSource,

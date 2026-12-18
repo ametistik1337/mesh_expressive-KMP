@@ -148,6 +148,7 @@ fun ScheduleScreen(viewModel: MeshMainViewModel) {
     val showScheduleReplacement by viewModel.showScheduleReplacement.collectAsState()
     val showScheduleTeacher by viewModel.showScheduleTeacher.collectAsState()
     val showCollegeIcons by viewModel.showCollegeIcons.collectAsState()
+    val mergeCollegePairs by viewModel.mergeCollegePairs.collectAsState()
     var showScheduleDisplaySheet by remember { mutableStateOf(false) }
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val isCollegeRegion by viewModel.isCollegeRegion.collectAsState()
@@ -295,14 +296,14 @@ fun ScheduleScreen(viewModel: MeshMainViewModel) {
         todayDate.plus(1, DateTimeUnit.DAY).toString()
     }
 
-    LaunchedEffect(pendingScheduleSubjectScroll, scheduleToday, scheduleTomorrow, selectedDayIndex, isCollegeMode, hideExtraActivities, customClubs) {
+    LaunchedEffect(pendingScheduleSubjectScroll, scheduleToday, scheduleTomorrow, selectedDayIndex, isCollegeMode, mergeCollegePairs, hideExtraActivities, customClubs) {
         val targetSubj = pendingScheduleSubjectScroll ?: return@LaunchedEffect
         val todayBase = if (hideExtraActivities) scheduleToday.filterNot { it.isExtraActivity } else scheduleToday
-        val todayPairs = if (isCollegeMode) CollegeScheduleUtils.mergeConsecutiveCollegePairs(todayBase) else todayBase
+        val todayPairs = if (isCollegeMode && mergeCollegePairs) CollegeScheduleUtils.mergeConsecutiveCollegePairs(todayBase) else todayBase
         val todayDisplay = CollegeScheduleUtils.mergeScheduleWithCustomClubs(todayPairs, todayDateStr, customClubs)
 
         val tomorrowBase = if (hideExtraActivities) scheduleTomorrow.filterNot { it.isExtraActivity } else scheduleTomorrow
-        val tomorrowPairs = if (isCollegeMode) CollegeScheduleUtils.mergeConsecutiveCollegePairs(tomorrowBase) else tomorrowBase
+        val tomorrowPairs = if (isCollegeMode && mergeCollegePairs) CollegeScheduleUtils.mergeConsecutiveCollegePairs(tomorrowBase) else tomorrowBase
         val tomorrowDisplay = CollegeScheduleUtils.mergeScheduleWithCustomClubs(tomorrowPairs, tomorrowDateStr, customClubs)
 
         val inToday = todayDisplay.indexOfFirst { it.subject.equals(targetSubj, ignoreCase = true) }
@@ -695,7 +696,7 @@ fun ScheduleScreen(viewModel: MeshMainViewModel) {
             } else {
                 rawLessons
             }
-            val pairedLessons = if (isCollegeMode) {
+            val pairedLessons = if (isCollegeMode && mergeCollegePairs) {
                 CollegeScheduleUtils.mergeConsecutiveCollegePairs(baseLessons)
             } else {
                 baseLessons

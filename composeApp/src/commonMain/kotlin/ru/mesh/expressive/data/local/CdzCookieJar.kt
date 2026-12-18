@@ -20,6 +20,28 @@ object CdzCookieJar {
     }
 
     fun hasSessionCookies(jar: Map<String, String>): Boolean =
-        !jar["Session-Id-External"].isNullOrBlank() &&
-            !jar["Session-Eom-Profile"].isNullOrBlank()
+        jar.entries.any { (key, value) ->
+            key.equals("Session-Id-External", ignoreCase = true) && value.isNotBlank()
+        }
+
+    fun parseCookieHeaders(headers: Iterable<String?>): Map<String, String> {
+        val merged = LinkedHashMap<String, String>()
+        headers.forEach { raw ->
+            if (raw.isNullOrBlank()) return@forEach
+            raw.split(';').forEach { part ->
+                val pair = part.trim()
+                val separator = pair.indexOf('=')
+                if (separator <= 0) return@forEach
+                val name = pair.substring(0, separator).trim()
+                val value = pair.substring(separator + 1).trim()
+                if (name.isNotBlank() && value.isNotBlank()) {
+                    merged[name] = value
+                }
+            }
+        }
+        return merged
+    }
+
+    fun hasSessionCookiesInAny(headers: Iterable<String?>): Boolean =
+        hasSessionCookies(parseCookieHeaders(headers))
 }

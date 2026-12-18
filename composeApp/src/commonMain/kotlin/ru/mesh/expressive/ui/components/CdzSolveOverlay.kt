@@ -38,6 +38,8 @@ fun CdzSolveOverlay(viewModel: MeshMainViewModel) {
             sessionManager = viewModel.sessionManager,
             startUrl = current.url,
             refreshLaunchUrl = { viewModel.refreshActiveTestLaunchUrl() },
+            materialUuid = current.materialUuid,
+            homeworkEntryId = current.homeworkEntryId,
         )
     }
     DisposableEffect(solveViewModel) {

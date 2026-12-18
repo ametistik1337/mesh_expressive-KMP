@@ -11,12 +11,26 @@ import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
 object TokenUtils {
+    /**
+     * Буфер до `exp` в официальном клиенте (`getIsNeedRefresh`: `Date.now() + 180000`).
+     */
+    const val EXPIRY_LEEWAY_MS = 180_000L
+
     private val json = Json { ignoreUnknownKeys = true }
+
+    fun normalizeRawToken(token: String?): String {
+        val trimmed = token?.trim().orEmpty()
+        return if (trimmed.startsWith("Bearer ", ignoreCase = true)) {
+            trimmed.substring(7).trim()
+        } else {
+            trimmed
+        }
+    }
 
     @OptIn(ExperimentalEncodingApi::class)
     private fun decodeJwtPayloadJson(token: String?): JsonObject? {
         if (token.isNullOrBlank()) return null
-        val raw = token.removePrefix("Bearer ").trim()
+        val raw = normalizeRawToken(token)
         val parts = raw.split(".")
         if (parts.size < 2) return null
         return try {
@@ -30,12 +44,16 @@ object TokenUtils {
         }
     }
 
-    fun isJwtExpired(token: String): Boolean {
+    fun isJwtExpired(
+        token: String,
+        leewayMs: Long = EXPIRY_LEEWAY_MS,
+        nowMillis: Long = Clock.System.now().toEpochMilliseconds()
+    ): Boolean {
         val obj = decodeJwtPayloadJson(token) ?: return false
         return try {
             val expSeconds = (obj["exp"] as? JsonPrimitive)?.longOrNull ?: return false
             val expMillis = expSeconds * 1000L
-            Clock.System.now().toEpochMilliseconds() >= (expMillis - 30_000L)
+            nowMillis >= (expMillis - leewayMs)
         } catch (_: Exception) {
             false
         }

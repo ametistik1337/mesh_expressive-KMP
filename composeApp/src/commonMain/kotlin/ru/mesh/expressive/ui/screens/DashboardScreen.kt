@@ -21,6 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import androidx.compose.ui.graphics.graphicsLayer
+import ru.mesh.expressive.ui.components.TextButton
 import androidx.compose.runtime.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -103,12 +105,13 @@ fun DashboardScreen(
     val recentMarks by viewModel.recentMarks.collectAsState()
 
     val isCollegeMode = isCollegeRegion || viewModel.sessionManager.epguIsCollege
+    val mergeCollegePairs by viewModel.mergeCollegePairs.collectAsState()
 
     val todayDate = remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date }
     val todayIso = remember(todayDate) { todayDate.toString() }
     val tomorrowIso = remember(todayDate) { todayDate.plus(1, DateTimeUnit.DAY).toString() }
 
-    val filteredToday = remember(scheduleToday, hideExtraActivities, customClubs, todayIso, isCollegeMode) {
+    val filteredToday = remember(scheduleToday, hideExtraActivities, customClubs, todayIso, isCollegeMode, mergeCollegePairs) {
         val base = if (hideExtraActivities) {
             scheduleToday
                 .filterNot { it.isExtraActivity }
@@ -116,10 +119,10 @@ fun DashboardScreen(
         } else {
             scheduleToday
         }
-        val withPairs = if (isCollegeMode) ru.mesh.expressive.util.CollegeScheduleUtils.mergeConsecutiveCollegePairs(base) else base
+        val withPairs = if (isCollegeMode && mergeCollegePairs) ru.mesh.expressive.util.CollegeScheduleUtils.mergeConsecutiveCollegePairs(base) else base
         ru.mesh.expressive.util.CollegeScheduleUtils.mergeScheduleWithCustomClubs(withPairs, todayIso, customClubs)
     }
-    val filteredTomorrow = remember(scheduleTomorrow, hideExtraActivities, customClubs, tomorrowIso, isCollegeMode) {
+    val filteredTomorrow = remember(scheduleTomorrow, hideExtraActivities, customClubs, tomorrowIso, isCollegeMode, mergeCollegePairs) {
         val base = if (hideExtraActivities) {
             scheduleTomorrow
                 .filterNot { it.isExtraActivity }
@@ -127,7 +130,7 @@ fun DashboardScreen(
         } else {
             scheduleTomorrow
         }
-        val withPairs = if (isCollegeMode) ru.mesh.expressive.util.CollegeScheduleUtils.mergeConsecutiveCollegePairs(base) else base
+        val withPairs = if (isCollegeMode && mergeCollegePairs) ru.mesh.expressive.util.CollegeScheduleUtils.mergeConsecutiveCollegePairs(base) else base
         ru.mesh.expressive.util.CollegeScheduleUtils.mergeScheduleWithCustomClubs(withPairs, tomorrowIso, customClubs)
     }
 
@@ -1934,10 +1937,18 @@ private fun DashboardHomeworkSection(
                 }
             }
             if (totalHomeworkCount > 0) {
+                val allHwInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val (allHwShape, allHwPress) = ru.mesh.expressive.ui.components.rememberM3PressMorphShape(allHwInteraction, PillShape)
                 Surface(
                     onClick = onNavigateToHomework,
-                    shape = PillShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer
+                    interactionSource = allHwInteraction,
+                    shape = allHwShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.graphicsLayer {
+                        val s = 1f - 0.03f * allHwPress.value.coerceIn(0f, 1.15f)
+                        scaleX = s
+                        scaleY = s
+                    }
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),

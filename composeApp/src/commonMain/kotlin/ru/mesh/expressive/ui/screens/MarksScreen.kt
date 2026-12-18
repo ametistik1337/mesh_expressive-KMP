@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.*
+import androidx.compose.ui.graphics.graphicsLayer
+import ru.mesh.expressive.ui.components.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -422,11 +424,19 @@ fun MarksScreen(viewModel: MeshMainViewModel) {
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
                                     modifier = Modifier.weight(1f).padding(end = 8.dp)
                                 )
+                                val fiveInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                val (fiveShape, fivePress) = ru.mesh.expressive.ui.components.rememberM3PressMorphShape(fiveInteraction, CircleShape)
                                 Surface(
                                     onClick = { showFiveThresholdDialog = true },
-                                    shape = CircleShape,
+                                    interactionSource = fiveInteraction,
+                                    shape = fiveShape,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f),
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.graphicsLayer {
+                                        val s = 1f - 0.03f * fivePress.value.coerceIn(0f, 1.15f)
+                                        scaleX = s
+                                        scaleY = s
+                                    }
                                 ) {
                                     Text(
                                         text = "5 от ${formatDecimal(fiveColorThreshold.toDouble(), 2)}",

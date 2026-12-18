@@ -147,6 +147,8 @@ data class OrderSubItemDTO(
 data class ComplexDTO(
     @SerialName("name") val name: String? = null,
     @SerialName("price") val price: Int? = null,
+    @SerialName("amount") val amount: Int? = null,
+    @SerialName("allowSelectItems") val allowSelectItems: Boolean? = null,
     @SerialName("complexItems") val complexItems: List<ComplexItemDTO>? = null
 )
 
@@ -161,8 +163,11 @@ data class ComplexItemDTO(
 
 @Serializable
 data class DishDTO(
+    @SerialName("id") val id: Long? = null,
     @SerialName("name") val name: String? = null,
-    @SerialName("price") val price: Int? = null
+    @SerialName("price") val price: Int? = null,
+    @SerialName("amount") val amount: Int? = null,
+    @SerialName("categoryName") val categoryName: String? = null
 )
 
 @Serializable
@@ -356,6 +361,33 @@ class MeshFamilyWebApi(private val client: HttpClient) {
             "to" to to,
             "sort_column" to sortColumn,
             "sort_direction" to sortDirection
+        )
+    )
+
+    suspend fun getHomeworks(
+        token: String,
+        profileId: Long,
+        subsystem: String = "familyweb",
+        clientType: String = "web",
+        studentId: Long,
+        from: String,
+        to: String,
+        bearerToken: String? = null
+    ): ApiResponse<WebHomeworksResponseDTO> = executeMeshRequest(
+        client = client,
+        method = HttpMethod.Get,
+        rawUrl = "${base}homeworks",
+        headersMap = mapOf(
+            "Auth-Token" to token,
+            "Profile-Id" to profileId.toString(),
+            "X-Mes-Subsystem" to subsystem,
+            "Client-Type" to clientType,
+            "Authorization" to bearerToken
+        ),
+        queryParams = listOf(
+            "student_id" to studentId.toString(),
+            "from" to from,
+            "to" to to
         )
     )
 
@@ -785,6 +817,33 @@ class MeshFamilyMobileApi(private val client: HttpClient) {
             "to" to to,
             "sort_column" to sortColumn,
             "sort_direction" to sortDirection
+        )
+    )
+
+    suspend fun getHomeworks(
+        token: String,
+        profileId: Long,
+        subsystem: String = "familyweb",
+        clientType: String = "web",
+        studentId: Long,
+        from: String,
+        to: String,
+        bearerToken: String? = null
+    ): ApiResponse<WebHomeworksResponseDTO> = executeMeshRequest(
+        client = client,
+        method = HttpMethod.Get,
+        rawUrl = "${base}homeworks",
+        headersMap = mapOf(
+            "Auth-Token" to token,
+            "Profile-Id" to profileId.toString(),
+            "X-Mes-Subsystem" to subsystem,
+            "Client-Type" to clientType,
+            "Authorization" to bearerToken
+        ),
+        queryParams = listOf(
+            "student_id" to studentId.toString(),
+            "from" to from,
+            "to" to to
         )
     )
 
@@ -2065,10 +2124,78 @@ class MeshUchebnikExamsApi(private val client: HttpClient) {
 }
 
 object MeshNetworkClient {
+    data class TokenRefreshOutcome(
+        val newToken: String?,
+        val shouldNotifyUnauthorized: Boolean,
+        val networkError: Boolean = false
+    )
+
+    internal const val REFRESH_403_COOLDOWN_MS = 1_800_000L
+
     var onUnauthorizedListener: (() -> Unit)? = null
+    var currentAuthTokenProvider: (() -> String?)? = null
+    var synchronousTokenRefresher: ((failedToken: String?, is403Refresh: Boolean) -> TokenRefreshOutcome)? = null
 
     @Volatile
     private var lastUnauthorizedNotifyMs: Long = 0L
+
+    @Volatile
+    private var last403RefreshMs: Long = 0L
+
+    fun resetAuthState() {
+        lastUnauthorizedNotifyMs = 0L
+        last403RefreshMs = 0L
+    }
+
+    internal fun isAuthOrRefreshPath(path: String): Boolean {
+        return path.endsWith("/v3/token/refresh") ||
+            path.endsWith("/v2/token/refresh") ||
+            path.contains("/v3/auth/") ||
+            path.startsWith("/v1/token/") ||
+            path.startsWith("/.well-known/jwks") ||
+            path.contains("/sps/oauth/")
+    }
+
+    internal fun isCoreDiaryEndpoint(path: String): Boolean {
+        val normalizedPath = path.removePrefix("/api/profeducation")
+        return normalizedPath.startsWith("/api/family/mobile/v1/profile") ||
+            normalizedPath.startsWith("/api/family/web/v1/profile") ||
+            normalizedPath.startsWith("/api/family/mobile/v1/marks") ||
+            normalizedPath.startsWith("/api/family/mobile/v1/schedule") ||
+            normalizedPath.startsWith("/api/family/mobile/v1/homeworks") ||
+            normalizedPath.startsWith("/api/family/mobile/v1/lesson_schedule_items") ||
+            normalizedPath.startsWith("/api/family/mobile/v1/subject_marks")
+    }
+
+    internal fun is403RefreshCandidatePath(path: String): Boolean {
+        return path.startsWith("/api/family/mobile/") ||
+            path.startsWith("/api/profeducation/family/mobile/") ||
+            path.startsWith("/api/family/web/")
+    }
+
+    internal fun shouldAttemptTokenRefreshOnResponse(
+        statusCode: Int,
+        path: String,
+        hasAuthHeader: Boolean,
+        hasSkipUnauthTag: Boolean,
+        isAlreadyRetried: Boolean,
+        tokenExpiredLocally: Boolean,
+        last403RefreshMs: Long,
+        nowMs: Long
+    ): Boolean {
+        if (!hasAuthHeader || hasSkipUnauthTag || isAlreadyRetried || isAuthOrRefreshPath(path)) {
+            return false
+        }
+        return when (statusCode) {
+            401 -> true
+            403 -> is403RefreshCandidatePath(path) && (
+                tokenExpiredLocally ||
+                    last403RefreshMs == 0L ||
+                    (nowMs - last403RefreshMs) >= REFRESH_403_COOLDOWN_MS
+                )
+            else -> false
+        }
+    }
 
     internal fun notifyUnauthorizedIfDue() {
         val now = Clock.System.now().toEpochMilliseconds()

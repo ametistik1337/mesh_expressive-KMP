@@ -14,6 +14,8 @@ import io.ktor.http.parameters
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -41,6 +43,7 @@ class GosuslugiAuthManager(
     )
 
     companion object {
+        private val globalRefreshMutex = Mutex()
         const val CLIENT_ID = "PGU"
         const val REDIRECT_URI = "gosuslugi-school://delegatedauth"
         const val TOKEN_REDIRECT_URI = "https://www.gosuslugi.ru/tut-nichego-net"
@@ -342,66 +345,69 @@ class GosuslugiAuthManager(
     }
 
     suspend fun refreshSession(forceEsiaRefresh: Boolean = false): Result<String> = withContext(Dispatchers.IO) {
-        try {
-            val accessToken = sessionManager.epguAccessToken?.takeIf { it.isNotBlank() }
-                ?: return@withContext Result.failure(IllegalStateException("Отсутствует epguAccessToken для обновления сессии"))
-            val userId = sessionManager.epguUserId?.takeIf { it.isNotBlank() }
-                ?: extractOidFromJwt(accessToken)?.also { sessionManager.epguUserId = it }
-                ?: return@withContext Result.failure(IllegalStateException("Отсутствует epguUserId для обновления сессии"))
-            val deviceId = sessionManager.epguDeviceId?.takeIf { it.isNotBlank() }
-                ?: Uuid.random().toString().also { sessionManager.epguDeviceId = it }
-            val entToken = sessionManager.epguEntToken?.takeIf { it.isNotBlank() }
-                ?: buildEntToken(deviceId).also { sessionManager.epguEntToken = it }
+        globalRefreshMutex.withLock {
+            try {
+                val accessToken = sessionManager.epguAccessToken?.takeIf { it.isNotBlank() }
+                    ?: return@withLock Result.failure(IllegalStateException("Отсутствует epguAccessToken для обновления сессии"))
+                val userId = sessionManager.epguUserId?.takeIf { it.isNotBlank() }
+                    ?: extractOidFromJwt(accessToken)?.also { sessionManager.epguUserId = it }
+                    ?: return@withLock Result.failure(IllegalStateException("Отсутствует epguUserId для обновления сессии"))
+                val deviceId = sessionManager.epguDeviceId?.takeIf { it.isNotBlank() }
+                    ?: Uuid.random().toString().also { sessionManager.epguDeviceId = it }
+                val entToken = sessionManager.epguEntToken?.takeIf { it.isNotBlank() }
+                    ?: buildEntToken(deviceId).also { sessionManager.epguEntToken = it }
 
-            val refreshToken = sessionManager.epguRefreshToken?.takeIf { it.isNotBlank() }
-            if (forceEsiaRefresh && refreshToken != null) {
-                val refreshed = refreshEsiaAndCreateSession(userId, refreshToken, deviceId, entToken)
-                if (refreshed != null) {
-                    return@withContext Result.success(refreshed)
+                val refreshToken = sessionManager.epguRefreshToken?.takeIf { it.isNotBlank() }
+                val accessExpired = ru.mesh.expressive.data.local.TokenUtils.isJwtExpired(accessToken)
+                if ((forceEsiaRefresh || accessExpired) && refreshToken != null) {
+                    val refreshed = refreshEsiaAndCreateSession(userId, refreshToken, deviceId, entToken)
+                    if (refreshed != null) {
+                        return@withLock Result.success(refreshed)
+                    }
                 }
-            }
 
-            val vendor = "Android"
-            val reqObj = CreateSessionRequest(
-                userId = userId,
-                accessToken = accessToken,
-                entToken = entToken,
-                id = deviceId,
-                name = getDeviceModelName(),
-                type = vendor
-            )
-            val response = httpClient.post(CREATE_SESSION_ENDPOINT) {
-                header("User-Agent", USER_AGENT)
-                contentType(ContentType.Application.Json)
-                setBody(meshJson.encodeToString(reqObj))
-            }
-            val respJson = response.bodyAsText()
-            if (response.status.isSuccess()) {
-                val parsed = meshJson.decodeFromString<EpguSessionResponse>(respJson)
-                val newSessionId = parsed.sessionId
-                    ?: return@withContext Result.failure(IllegalStateException("Сервер не вернул новый sessionId"))
-                val newAccessToken = parsed.accessToken?.takeIf { it.isNotBlank() } ?: accessToken
-
-                sessionManager.epguSessionId = newSessionId
-                sessionManager.epguAccessToken = newAccessToken
-                sessionManager.authToken = newAccessToken
-
-                return@withContext Result.success(newAccessToken)
-            }
-
-            val errCode = response.status.value
-            if ((errCode == 401 || errCode == 403 || errCode == 400) && refreshToken != null) {
-                val refreshed = refreshEsiaAndCreateSession(userId, refreshToken, deviceId, entToken)
-                if (refreshed != null) {
-                    return@withContext Result.success(refreshed)
+                val vendor = "Android"
+                val reqObj = CreateSessionRequest(
+                    userId = userId,
+                    accessToken = accessToken,
+                    entToken = entToken,
+                    id = deviceId,
+                    name = getDeviceModelName(),
+                    type = vendor
+                )
+                val response = httpClient.post(CREATE_SESSION_ENDPOINT) {
+                    header("User-Agent", USER_AGENT)
+                    contentType(ContentType.Application.Json)
+                    setBody(meshJson.encodeToString(reqObj))
                 }
-            }
+                val respJson = response.bodyAsText()
+                if (response.status.isSuccess()) {
+                    val parsed = meshJson.decodeFromString<EpguSessionResponse>(respJson)
+                    val newSessionId = parsed.sessionId
+                        ?: return@withLock Result.failure(IllegalStateException("Сервер не вернул новый sessionId"))
+                    val newAccessToken = parsed.accessToken?.takeIf { it.isNotBlank() } ?: accessToken
 
-            Result.failure(
-                IllegalStateException("Ошибка обновления сессии Госуслуг: HTTP $errCode $respJson")
-            )
-        } catch (e: Exception) {
-            Result.failure(e)
+                    sessionManager.epguSessionId = newSessionId
+                    sessionManager.epguAccessToken = newAccessToken
+                    sessionManager.authToken = newAccessToken
+
+                    return@withLock Result.success(newAccessToken)
+                }
+
+                val errCode = response.status.value
+                if ((errCode == 401 || errCode == 403 || errCode == 400) && refreshToken != null) {
+                    val refreshed = refreshEsiaAndCreateSession(userId, refreshToken, deviceId, entToken)
+                    if (refreshed != null) {
+                        return@withLock Result.success(refreshed)
+                    }
+                }
+
+                Result.failure(
+                    IllegalStateException("Ошибка обновления сессии Госуслуг: HTTP $errCode $respJson")
+                )
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
         }
     }
 

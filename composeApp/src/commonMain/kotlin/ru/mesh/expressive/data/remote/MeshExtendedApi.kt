@@ -691,12 +691,16 @@ class MeshAdditionalServicesApi(private val client: HttpClient) {
 
     suspend fun getPersonData(
         token: String,
-        personId: String
+        personId: String,
+        subsystem: String? = null
     ): ApiResponse<JsonElement> = executeMeshRequest(
         client = client,
         method = HttpMethod.Get,
         rawUrl = "${base}api/persondata/v1/persons/$personId",
-        headersMap = mapOf("Authorization" to token)
+        headersMap = mapOf(
+            "Authorization" to token,
+            "X-Mes-Subsystem" to subsystem
+        )
     )
 
     suspend fun getFosUrl(token: String): ApiResponse<JsonElement> = executeMeshRequest(

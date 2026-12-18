@@ -10,12 +10,16 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
+import kotlinx.datetime.Clock
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.yearsUntil
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -1073,5 +1077,102 @@ object GosuslugiIntervalHelper {
             cursor = cursor.plus(1, DateTimeUnit.DAY)
         }
         return result.toList()
+    }
+}
+
+/**
+ * Выбор роли (STUDENT / PARENT) и активного обучающегося ЕПГУ по правилам официального клиента.
+ */
+object EpguStudentSelector {
+
+    private fun todayLocalDate(): LocalDate =
+        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+
+    fun isLinkedToMdm(s: EpguStudentInfoDto): Boolean =
+        !s.mdmId.isNullOrBlank() || !s.mdmUniversalId.isNullOrBlank()
+
+    fun ageYears(s: EpguStudentInfoDto, today: LocalDate = todayLocalDate()): Int? {
+        val birth = s.birthDate?.take(10)?.let {
+            runCatching { LocalDate.parse(it) }.getOrNull()
+        } ?: return null
+        return birth.yearsUntil(today)
+    }
+
+    fun isUsableStudent(s: EpguStudentInfoDto, today: LocalDate = todayLocalDate()): Boolean {
+        if (s.studentId.isBlank() || s.disabled == true) return false
+        val age = ageYears(s, today)
+        if (age != null && age < 6) return false
+        return isLinkedToMdm(s) ||
+            s.regionActive == true ||
+            s.collegeRegionActive == true ||
+            !s.region.isNullOrBlank() ||
+            !s.collegeRegion.isNullOrBlank()
+    }
+
+    fun scoreStudent(s: EpguStudentInfoDto, today: LocalDate = todayLocalDate()): Int {
+        var score = 0
+        if (isLinkedToMdm(s)) score += 16
+        if (s.regionActive == true || s.collegeRegionActive == true) score += 8
+        val age = ageYears(s, today)
+        if (!s.kidId.isNullOrBlank() || (age != null && age < 18)) score += 4
+        if (!s.region.isNullOrBlank() || !s.collegeRegion.isNullOrBlank()) score += 2
+        if (s.trusted != false) score += 1
+        return score
+    }
+
+    fun pickBestStudent(
+        students: List<EpguStudentInfoDto>,
+        savedStudentId: String?,
+        today: LocalDate = todayLocalDate()
+    ): EpguStudentInfoDto? {
+        val usable = students.filter { isUsableStudent(it, today) }
+        val bestOverall = usable.maxByOrNull { scoreStudent(it, today) }
+        if (!savedStudentId.isNullOrBlank()) {
+            val saved = usable.firstOrNull { it.studentId == savedStudentId }
+            if (saved != null && (bestOverall == null || isLinkedToMdm(saved) || !isLinkedToMdm(bestOverall))) {
+                return saved
+            }
+        }
+        return bestOverall ?: students.firstOrNull { it.disabled != true } ?: students.firstOrNull()
+    }
+
+    fun shouldProbeAlternateRole(
+        primaryRole: String,
+        primarySuccess: Boolean,
+        primaryList: List<EpguStudentInfoDto>,
+        hadSavedRole: String?,
+        today: LocalDate = todayLocalDate()
+    ): Boolean {
+        if (!primarySuccess || primaryList.isEmpty()) return true
+        if (hadSavedRole == null) return true
+        if (primaryList.none { isUsableStudent(it, today) }) return true
+        return primaryRole == "STUDENT" && primaryList.none(::isLinkedToMdm)
+    }
+
+    fun shouldSwitchToAlternateRole(
+        primaryRole: String,
+        primarySuccess: Boolean,
+        primaryList: List<EpguStudentInfoDto>,
+        altSuccess: Boolean,
+        altList: List<EpguStudentInfoDto>,
+        today: LocalDate = todayLocalDate()
+    ): Boolean {
+        if (!altSuccess || altList.isEmpty()) return false
+        if (!primarySuccess || primaryList.isEmpty()) return true
+        val primaryUsable = primaryList.filter { isUsableStudent(it, today) }
+        val altUsable = altList.filter { isUsableStudent(it, today) }
+        if (primaryUsable.isEmpty()) {
+            return altUsable.isNotEmpty() || altList.any { it.disabled != true }
+        }
+        if (primaryRole == "STUDENT") {
+            val primaryHasMdm = primaryUsable.any(::isLinkedToMdm)
+            if (primaryHasMdm) return false
+            if (altUsable.any(::isLinkedToMdm)) return true
+            val allPrimaryAdults = primaryList.all { (ageYears(it, today) ?: 0) >= 18 }
+            if (allPrimaryAdults && altList.any { it.disabled != true }) return true
+            val primaryHasActiveRegion = primaryUsable.any { it.regionActive == true || it.collegeRegionActive == true }
+            if (!primaryHasActiveRegion && altUsable.isNotEmpty()) return true
+        }
+        return false
     }
 }

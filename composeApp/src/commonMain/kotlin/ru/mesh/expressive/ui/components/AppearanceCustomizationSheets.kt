@@ -80,29 +80,25 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.MenuOpen
+import androidx.compose.material.icons.rounded.MergeType
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.Wallpaper
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -1830,7 +1826,8 @@ fun AppIconPickerCard(
 fun buildAllDrawerTabs(
     isCollegeRegion: Boolean,
     isGosuslugiProvider: Boolean,
-    includeMoskvenok: Boolean = true
+    includeMoskvenok: Boolean = true,
+    region: ru.mesh.expressive.data.remote.RegionConfig? = null
 ): List<MainTab> = buildList {
     if (isCollegeRegion) {
         add(MainTab.STUDENT_CARD)
@@ -1847,6 +1844,8 @@ fun buildAllDrawerTabs(
     add(MainTab.GIFTS)
     add(MainTab.RATING)
     add(MainTab.SETTINGS)
+}.let { tabs ->
+    if (region != null) tabs.filter { region.isDrawerTabSupported(it.name) } else tabs
 }
 
 data class ExpressivePopupMenuItem(
@@ -2160,6 +2159,7 @@ fun ScheduleDisplaySettingsSheet(
     val showScheduleReplacement by viewModel.showScheduleReplacement.collectAsState()
     val showScheduleTeacher by viewModel.showScheduleTeacher.collectAsState()
     val showCollegeIcons by viewModel.showCollegeIcons.collectAsState()
+    val mergeCollegePairs by viewModel.mergeCollegePairs.collectAsState()
     val isCompactSchedule by viewModel.isCompactSchedule.collectAsState()
     val hideEmptyScheduleDays by viewModel.hideEmptyScheduleDays.collectAsState()
     val hideExtraActivities by viewModel.hideExtraActivities.collectAsState()
@@ -2169,6 +2169,7 @@ fun ScheduleDisplaySettingsSheet(
         Triple("Номера кабинетов на виджетах", "Отображать кабинет в виджетах расписания", Icons.Rounded.Widgets),
         Triple("Имена учителей в расписании", "Показывать ФИО преподавателя на карточках уроков", Icons.Rounded.Person),
         Triple("Бейджи замен и отмен", "Подсвечивать замену учителя и отмену урока", Icons.Rounded.SwapHoriz),
+        Triple("Объединять уроки в пары", "Группировать одинаковые подряд идущие уроки колледжа в пару", Icons.Rounded.MergeType),
         Triple("Иконки расписания колледжа", "Звёздочки и маркеры начала/числа пар на днях", Icons.Rounded.AutoAwesome),
         Triple("Компактный вид карточек", "Уменьшенные карточки уроков для плотного списка", Icons.Rounded.ViewAgenda),
         Triple("Скрывать пустые дни", "Убирать из недельной полоски дни без уроков", Icons.Rounded.EventBusy),
@@ -2179,6 +2180,7 @@ fun ScheduleDisplaySettingsSheet(
         widgetShowRoom to { v: Boolean -> viewModel.toggleWidgetShowRoom(v) },
         showScheduleTeacher to { v: Boolean -> viewModel.toggleShowScheduleTeacher(v) },
         showScheduleReplacement to { v: Boolean -> viewModel.toggleShowScheduleReplacement(v) },
+        mergeCollegePairs to { v: Boolean -> viewModel.toggleMergeCollegePairs(v) },
         showCollegeIcons to { v: Boolean -> viewModel.toggleShowCollegeIcons(v) },
         isCompactSchedule to { v: Boolean -> viewModel.toggleCompactSchedule(v) },
         hideEmptyScheduleDays to { v: Boolean -> viewModel.toggleHideEmptyScheduleDays(v) },

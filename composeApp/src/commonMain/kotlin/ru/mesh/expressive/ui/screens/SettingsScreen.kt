@@ -31,6 +31,11 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.MenuOpen
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import ru.mesh.expressive.ui.components.Button
+import ru.mesh.expressive.ui.components.FilledTonalButton
+import ru.mesh.expressive.ui.components.OutlinedButton
+import ru.mesh.expressive.ui.components.TextButton
+import ru.mesh.expressive.ui.components.IconButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -531,9 +536,9 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.Badge, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Класс", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text("Данные", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             }
                         }
 
@@ -1642,36 +1647,10 @@ fun SettingsScreen(
     } // end Column
 
     if (showClassInfoDialog) {
-        AlertDialog(
-            onDismissRequest = { showClassInfoDialog = false },
-            icon = { Icon(Icons.Rounded.School, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp)) },
-            title = { Text("Параметры класса", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Класс: ${profile.className}", fontWeight = FontWeight.SemiBold)
-                    Text("Class Unit ID: ${profile.classUnitId}", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
-                    Text("Class UID: ${profile.classUid}", fontFamily = FontFamily.Monospace, fontSize = 11.sp)
-                    Text("Contingent GUID: ${profile.contingentGuid}", fontFamily = FontFamily.Monospace, fontSize = 11.sp)
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        clipboardManager.setText(AnnotatedString(profile.classUid))
-                        showPlatformToast("Class UID скопирован")
-                        showClassInfoDialog = false
-                    },
-                    shape = PillShape
-                ) {
-                    Text("Скопировать Class UID")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClassInfoDialog = false }) {
-                    Text("Закрыть")
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f)
+        ru.mesh.expressive.ui.components.StudentInfoSheet(
+            profile = profile,
+            sessionManager = viewModel.sessionManager,
+            onDismiss = { showClassInfoDialog = false }
         )
     }
 
@@ -1702,13 +1681,10 @@ fun SettingsScreen(
     }
 
     if (showDockTabsDialog) {
-        val isGosuslugiProvider = ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isGosuslugiProvider
-        val allAvailableTabs = remember(isGosuslugiProvider, isCollegeRegion) {
+        val currentRegion = ru.mesh.expressive.data.remote.RegionRegistry.currentRegion
+        val allAvailableTabs = remember(currentRegion.rgn, isCollegeRegion) {
             MainTab.entries.filter {
-                it != MainTab.AUTH &&
-                    !(it == MainTab.SOFT_SKILLS && isGosuslugiProvider) &&
-                    !(it == MainTab.WORKBOOK && isGosuslugiProvider) &&
-                    (isCollegeRegion || (it != MainTab.GRADEBOOK && it != MainTab.STUDENT_CARD))
+                it != MainTab.AUTH && currentRegion.isDrawerTabSupported(it.name)
             }
         }
         DockTabsEditorDialog(
@@ -1729,12 +1705,14 @@ fun SettingsScreen(
     }
 
     if (showDrawerVisibilityDialog) {
-        val isGosuslugiProvider = ru.mesh.expressive.data.remote.RegionRegistry.currentRegion.isGosuslugiProvider
-        val allDrawerTabs = remember(isGosuslugiProvider, isCollegeRegion) {
+        val currentRegion = ru.mesh.expressive.data.remote.RegionRegistry.currentRegion
+        val isGosuslugiProvider = currentRegion.isGosuslugiProvider
+        val allDrawerTabs = remember(currentRegion.rgn, isGosuslugiProvider, isCollegeRegion) {
             buildAllDrawerTabs(
                 isCollegeRegion = isCollegeRegion,
                 isGosuslugiProvider = isGosuslugiProvider,
-                includeMoskvenok = true
+                includeMoskvenok = true,
+                region = currentRegion
             )
         }
         DrawerVisibilityDialog(
@@ -2644,18 +2622,20 @@ private fun GpaTargetScoreContent(
             )
         }
         Spacer(modifier = Modifier.width(8.dp))
+        val (scoreMorphShape, scorePress) = ru.mesh.expressive.ui.components.rememberM3PressMorphShape(interactionSource, PillShape)
         Surface(
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onScoreClick()
             },
             interactionSource = interactionSource,
-            shape = PillShape,
+            shape = scoreMorphShape,
             color = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier.graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val s = scale * (1f - 0.025f * scorePress.value.coerceIn(0f, 1.15f))
+                scaleX = s
+                scaleY = s
             }
         ) {
             Row(

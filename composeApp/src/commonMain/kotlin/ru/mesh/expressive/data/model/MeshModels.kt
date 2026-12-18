@@ -166,7 +166,8 @@ data class LessonMaterialItem(
     val resultScoreText: String? = null,
     val materialUuid: String? = null,
     val homeworkEntryId: Long? = null,
-    val isLessonMaterial: Boolean = false
+    val isLessonMaterial: Boolean = false,
+    val isCached: Boolean = false
 )
 
 @Serializable
@@ -461,6 +462,29 @@ data class HomeworksShortItemDTO(
     @SerialName("has_written_answer") val hasWrittenAnswer: Boolean? = null,
     @SerialName("type") val type: String? = null,
     @SerialName("attachments") val attachments: List<HomeworkAttachmentDTO>? = null
+)
+
+@Serializable
+data class WebHomeworksResponseDTO(
+    @SerialName("payload") val payload: List<WebHomeworkItemDTO>? = null
+)
+
+@Serializable
+data class WebHomeworkItemDTO(
+    @SerialName("homework_entry_student_id") val homeworkEntryStudentId: Long? = null,
+    @SerialName("homework_entry_id") val homeworkEntryId: Long? = null,
+    @SerialName("homework_id") val homeworkId: Long? = null,
+    @SerialName("lesson_id") val lessonId: Long? = null,
+    @SerialName("subject_id") val subjectId: Long? = null,
+    @SerialName("subject_name") val subjectName: String? = null,
+    @SerialName("homework") val homework: String? = null,
+    @SerialName("description") val description: String? = null,
+    @SerialName("date") val date: String? = null,
+    @SerialName("date_assigned_on") val dateAssignedOn: String? = null,
+    @SerialName("is_done") val isDone: Boolean? = null,
+    @SerialName("type") val type: String? = null,
+    @SerialName("materials") val materials: List<LessonMaterialDTO>? = null,
+    @SerialName("additional_materials") val additionalMaterials: List<LessonMaterialDTO>? = null
 )
 
 // ======================== EventCalendar API DTOs ========================
@@ -1251,6 +1275,16 @@ data class MealMenuItem(
 )
 
 @Serializable
+data class MealTransactionItem(
+    @SerialName("name")
+    val name: String = "",
+    @SerialName("amount")
+    val amount: Int = 1,
+    @SerialName("price")
+    val priceRub: Double? = null
+)
+
+@Serializable
 data class MealTransaction(
     @SerialName("id")
     val id: String = "",
@@ -1263,7 +1297,9 @@ data class MealTransaction(
     @SerialName("isDebit")
     val isDebit: Boolean = true,
     @SerialName("isPreferential")
-    val isPreferential: Boolean = false
+    val isPreferential: Boolean = false,
+    @SerialName("items")
+    val items: List<MealTransactionItem> = emptyList()
 )
 
 /**

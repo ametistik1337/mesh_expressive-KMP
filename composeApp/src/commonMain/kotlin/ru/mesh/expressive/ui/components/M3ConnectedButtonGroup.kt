@@ -11,6 +11,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -25,11 +26,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -118,6 +121,12 @@ fun <T> M3ConnectedButtonGroup(
             label = "m3_btn_fg"
         )
 
+        val interactionSource = remember { MutableInteractionSource() }
+        val (morphShape, pressProgress) = rememberM3PressMorphShape(
+            interactionSource = interactionSource,
+            baseShape = shape
+        )
+
         Surface(
             onClick = {
                 if (!isSelected) {
@@ -125,9 +134,16 @@ fun <T> M3ConnectedButtonGroup(
                     onItemSelected(item)
                 }
             },
+            interactionSource = interactionSource,
             modifier = (if (vertical) Modifier.fillMaxWidth().height(42.dp) else Modifier.height(40.dp))
-                .then(if (!isSelected && useBackdropBlur) Modifier.cardBackdropBlur(shape) else Modifier),
-            shape = shape,
+                .graphicsLayer {
+                    val p = pressProgress.value.coerceIn(0f, 1.15f)
+                    val s = 1f - 0.025f * p
+                    scaleX = s
+                    scaleY = s
+                }
+                .then(if (!isSelected && useBackdropBlur) Modifier.cardBackdropBlur(morphShape) else Modifier),
+            shape = morphShape,
             color = containerColor,
             border = null
         ) {

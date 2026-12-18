@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import ru.mesh.expressive.ui.components.FilledTonalButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +36,7 @@ import ru.mesh.expressive.ui.viewmodel.MeshMainViewModel
 fun TeacherAttachmentsSection(
     files: List<LessonMaterialItem>,
     viewModel: MeshMainViewModel,
+    lessonId: Long? = null,
     modifier: Modifier = Modifier
 ) {
     if (files.isEmpty()) return
@@ -144,6 +146,7 @@ fun TeacherAttachmentsSection(
                                         title = fileMat.title,
                                         homeworkEntryId = fileMat.homeworkEntryId,
                                         materialUuid = fileMat.materialUuid,
+                                        lessonId = lessonId,
                                         typeName = fileMat.typeName,
                                     )
                                 } else if (isVideo) {
@@ -212,6 +215,7 @@ fun TeacherAttachmentsSection(
                                             title = fileMat.title,
                                             homeworkEntryId = fileMat.homeworkEntryId,
                                             materialUuid = fileMat.materialUuid,
+                                            lessonId = lessonId,
                                             typeName = fileMat.typeName,
                                         )
                                     }

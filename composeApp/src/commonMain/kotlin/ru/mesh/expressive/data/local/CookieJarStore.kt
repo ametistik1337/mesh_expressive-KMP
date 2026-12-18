@@ -59,7 +59,7 @@ object CookieJarStore {
         val cookies = LinkedHashMap<String, String>()
         cookies["aupd_token"] = bearer
         cookies["aupd_current_role"] = when {
-            isCollege -> "2:32"
+            isCollege -> "2:${ru.mesh.expressive.data.remote.RegionRegistry.collegeRoleId}"
             ru.mesh.expressive.data.remote.RegionRegistry.collegeRoleId == "2" -> "2:2"
             else -> "2:1"
         }

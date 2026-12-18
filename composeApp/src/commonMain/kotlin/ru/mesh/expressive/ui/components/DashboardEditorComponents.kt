@@ -68,18 +68,15 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.WbSunny
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -212,10 +209,18 @@ fun RecentMarksDashboardSection(
                     )
                 }
 
+                val allMarksInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val (allMarksShape, allMarksPress) = rememberM3PressMorphShape(allMarksInteraction, PillShape)
                 Surface(
                     onClick = { if (!isEditMode) onNavigateToMarks() },
-                    shape = PillShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer
+                    interactionSource = allMarksInteraction,
+                    shape = allMarksShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.graphicsLayer {
+                        val s = 1f - 0.03f * allMarksPress.value.coerceIn(0f, 1.15f)
+                        scaleX = s
+                        scaleY = s
+                    }
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),

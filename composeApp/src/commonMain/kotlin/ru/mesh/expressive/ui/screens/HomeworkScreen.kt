@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -364,10 +365,18 @@ fun HomeworkContent(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 if (tomorrowPendingCount > 0) {
+                                    val tomorrowInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                    val (tomorrowShape, tomorrowPress) = ru.mesh.expressive.ui.components.rememberM3PressMorphShape(tomorrowInteraction, PillShape)
                                     Surface(
                                         onClick = { filter = "На завтра" },
-                                        shape = PillShape,
-                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
+                                        interactionSource = tomorrowInteraction,
+                                        shape = tomorrowShape,
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                                        modifier = Modifier.graphicsLayer {
+                                            val s = 1f - 0.03f * tomorrowPress.value.coerceIn(0f, 1.15f)
+                                            scaleX = s
+                                            scaleY = s
+                                        }
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -390,10 +399,18 @@ fun HomeworkContent(
                                     }
                                 }
                                 if (cdzPendingCount > 0) {
+                                    val cdzInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                    val (cdzShape, cdzPress) = ru.mesh.expressive.ui.components.rememberM3PressMorphShape(cdzInteraction, PillShape)
                                     Surface(
                                         onClick = { filter = "с ЦДЗ" },
-                                        shape = PillShape,
-                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
+                                        interactionSource = cdzInteraction,
+                                        shape = cdzShape,
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                                        modifier = Modifier.graphicsLayer {
+                                            val s = 1f - 0.03f * cdzPress.value.coerceIn(0f, 1.15f)
+                                            scaleX = s
+                                            scaleY = s
+                                        }
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),

@@ -26,12 +26,14 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import ru.mesh.expressive.data.ai.AiEndpointStore
+import ru.mesh.expressive.data.local.CdzLocalResultCache
 import ru.mesh.expressive.data.local.SessionManager
 import ru.mesh.expressive.data.remote.meshJson
 import ru.mesh.expressive.data.repository.CdzFizikonClient
 import ru.mesh.expressive.data.repository.CdzInvalidLaunchLinkException
 import ru.mesh.expressive.data.repository.CdzSolveClient
 import ru.mesh.expressive.data.repository.CdzSolveException
+import ru.mesh.expressive.util.RegionDiagnosticsLog
 import ru.mesh.expressive.ui.platform.PlatformDownloadResult
 import ru.mesh.expressive.ui.platform.platformDownloadFile
 import kotlin.random.Random
@@ -57,6 +59,8 @@ class CdzSolveViewModel(
     private val sessionManager: SessionManager,
     private val startUrl: String,
     private val refreshLaunchUrl: (suspend () -> String?)? = null,
+    private val materialUuid: String? = null,
+    private val homeworkEntryId: Long? = null,
 ) : ViewModel() {
 
     private var activeStartUrl: String = startUrl
@@ -72,7 +76,11 @@ class CdzSolveViewModel(
 
     var attemptCount by mutableIntStateOf(0)
         private set
+    var allowedTries by mutableIntStateOf(0)
+        private set
     var lastAttemptId by mutableStateOf<String?>(null)
+        private set
+    var attemptError by mutableStateOf<String?>(null)
         private set
 
     var historyVisible by mutableStateOf(false)
@@ -147,6 +155,8 @@ class CdzSolveViewModel(
         val shouldRefreshLink = error != null && refreshLaunchUrl != null
         phase = CdzPhase.Loading
         error = null
+        attemptError = null
+        allowedTries = 0
         viewModelScope.launch {
             busy = true
             try {
@@ -230,6 +240,7 @@ class CdzSolveViewModel(
         val api = client ?: return
         val info = api.challengeInfo(challenge)
         attemptCount = maxOf(info.optInt("number_of_attempt", 0), readLocalAttempts().size)
+        allowedTries = info.optInt("allowed_tries", 0).coerceAtLeast(0)
         lastAttemptId = info.optString("last_attempt_id")
             .takeIf { it.isNotBlank() && it != "null" }
         phase = CdzPhase.Choice
@@ -240,6 +251,7 @@ class CdzSolveViewModel(
         if (busy) return
         val api = client ?: return
         error = null
+        attemptError = null
         viewModelScope.launch {
             busy = true
             try {
@@ -249,7 +261,7 @@ class CdzSolveViewModel(
                     } catch (linkErr: CdzInvalidLaunchLinkException) {
                         val freshUrl = runCatching { refreshLaunchUrl.invoke() }.getOrNull()
                         val freshClient = freshUrl
-                            ?.takeIf { CdzSolveClient.challengeOf(it) != null }
+                            ?.takeIf { it.isNotBlank() }
                             ?.let { url ->
                                 runCatching {
                                     CdzSolveClient.create(sessionManager, url).also {
@@ -283,7 +295,13 @@ class CdzSolveViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                message = failure.message ?: "Не удалось начать попытку."
+                RegionDiagnosticsLog.log(
+                    "CDZ_SOLVE",
+                    "beginAttempt failed ($challenge): ${failure::class.simpleName}: ${failure.message?.take(220)}"
+                )
+                val errText = failure.message ?: "Не удалось начать попытку."
+                attemptError = errText
+                message = errText
             } finally {
                 busy = false
             }
@@ -602,6 +620,16 @@ class CdzSolveViewModel(
                 if (info != null) storeLocalAttempt(info)
                 val score = info?.optInt("got_score", -1) ?: -1
                 val max = info?.optInt("max_score", -1) ?: -1
+                CdzLocalResultCache.record(
+                    sessionManager = sessionManager,
+                    materialUuid = materialUuid,
+                    homeworkEntryId = homeworkEntryId,
+                    challengeId = challenge.takeIf { it.isNotBlank() }
+                        ?: CdzSolveClient.challengeOf(activeStartUrl),
+                    attemptId = attemptId,
+                    score = score,
+                    maxScore = max,
+                )
                 result = CdzSolveResult(score = score, max = max)
             } catch (cancelled: CancellationException) {
                 throw cancelled

@@ -13,6 +13,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -253,6 +255,7 @@ internal fun CdzAiAssistantSheet(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CdzAiAssistantSheetContent(
     taskCount: Int,
@@ -488,12 +491,15 @@ internal fun CdzAiAssistantSheetContent(
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
         )
 
-        Row(
+        // Нижняя секция: вставка и запуск JSON-скрипта
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
                     text = "Автозаполнение по скрипту",
                     style = MaterialTheme.typography.titleMedium,
@@ -506,51 +512,74 @@ internal fun CdzAiAssistantSheetContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                FilledTonalButton(
+                    onClick = onPasteScript,
+                    enabled = !applyingScript && !streaming,
+                    shape = PillShape,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.height(36.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ContentPaste,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        "Вставить",
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
                 if (onRegenerateAi != null && scriptText.isNotBlank()) {
                     FilledTonalButton(
                         onClick = onRegenerateAi,
                         enabled = !applyingScript && !streaming,
                         shape = PillShape,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.height(36.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(15.dp),
                         )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Повторить")
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            "Повторить",
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
                 }
                 if (scriptText.isNotBlank()) {
                     TextButton(
                         onClick = onClearScript,
                         enabled = !applyingScript && !streaming,
+                        shape = PillShape,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.height(36.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(15.dp),
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text("Очистить")
+                        Text(
+                            "Очистить",
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
-                }
-                FilledTonalButton(
-                    onClick = onPasteScript,
-                    enabled = !applyingScript && !streaming,
-                    shape = PillShape,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ContentPaste,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Вставить")
                 }
             }
         }
@@ -751,7 +780,7 @@ private fun AiSheetSegmentItem(
     onClick: () -> Unit,
 ) {
     val bgColor = when {
-        !enabled -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.65f)
+        !enabled -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1f)
         highlighted -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 1f)
         else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f)
     }

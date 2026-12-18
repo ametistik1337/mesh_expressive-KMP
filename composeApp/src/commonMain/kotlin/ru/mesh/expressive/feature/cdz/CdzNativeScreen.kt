@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+)
 
 package ru.mesh.expressive.feature.cdz
 
@@ -6,9 +9,11 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -78,7 +83,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -101,6 +111,7 @@ import ru.mesh.expressive.ui.components.AiCopyTasksIcon
 import ru.mesh.expressive.ui.components.ExpressiveIconButton
 import ru.mesh.expressive.ui.components.M3CircularWavyLoader
 import ru.mesh.expressive.ui.components.M3ConnectedButtonGroup
+import ru.mesh.expressive.ui.components.rememberM3PressMorphShape
 import ru.mesh.expressive.ui.platform.PlatformBackHandler
 import ru.mesh.expressive.ui.platform.showPlatformToast
 import ru.mesh.expressive.ui.theme.ExpressiveCardShape
@@ -331,11 +342,13 @@ fun CdzNativeScreen(
                                 onContinue = viewModel::beginAttempt,
                                 onStart = { confirmStart = true },
                                 onHistory = viewModel::showHistory,
+                                onOpenInBrowser = onOpenInBrowser,
                             )
                             CdzPhase.Game -> GamePanel(
                                 viewModel = viewModel,
                                 onFinish = { confirmFinish = true },
                                 onTimerClick = { timerDialogVisible = true },
+                                onOpenInBrowser = onOpenInBrowser,
                             )
                         }
                     }
@@ -953,32 +966,44 @@ private fun ChoicePanel(
     onContinue: () -> Unit,
     onStart: () -> Unit,
     onHistory: () -> Unit,
+    onOpenInBrowser: (() -> Unit)? = null,
 ) {
     CdzChoicePanelContent(
         attemptCount = viewModel.attemptCount,
+        allowedTries = viewModel.allowedTries,
         hasLastAttempt = viewModel.lastAttemptId != null,
         busy = viewModel.busy,
         error = viewModel.error,
+        attemptError = viewModel.attemptError,
         onContinue = onContinue,
         onStart = onStart,
         onHistory = onHistory,
         onRetry = viewModel::openChallenge,
+        onOpenInBrowser = onOpenInBrowser,
     )
 }
 
 @Composable
 internal fun CdzChoicePanelContent(
     attemptCount: Int,
+    allowedTries: Int = 0,
     hasLastAttempt: Boolean,
     busy: Boolean,
     error: String?,
+    attemptError: String? = null,
     onContinue: () -> Unit,
     onStart: () -> Unit,
     onHistory: () -> Unit,
     onRetry: () -> Unit,
+    onOpenInBrowser: (() -> Unit)? = null,
 ) {
+    val attemptsExhausted = allowedTries > 0 && attemptCount >= allowedTries && !hasLastAttempt
     val statusLine = when {
+        attemptCount > 0 && hasLastAttempt && allowedTries > 0 ->
+            "Попыток: $attemptCount из $allowedTries · есть незавершённая"
         attemptCount > 0 && hasLastAttempt -> "Попыток: $attemptCount · есть незавершённая"
+        attemptsExhausted -> "Попытки исчерпаны ($attemptCount из $allowedTries)"
+        attemptCount > 0 && allowedTries > 0 -> "Предыдущих попыток: $attemptCount из $allowedTries"
         attemptCount > 0 -> "Предыдущих попыток: $attemptCount"
         else -> "Черновик сохраняется на устройстве"
     }
@@ -1037,19 +1062,18 @@ internal fun CdzChoicePanelContent(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = if (hasLastAttempt) onContinue else onStart,
-                        enabled = !busy,
+                        enabled = !busy && !attemptsExhausted,
                         shape = PillShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
                     ) {
                         Text(
-                            text = if (hasLastAttempt) {
-                                "Продолжить попытку"
-                            } else if (attemptCount > 0) {
-                                "Начать новую попытку"
-                            } else {
-                                "Начать попытку"
+                            text = when {
+                                attemptsExhausted -> "Попытки исчерпаны"
+                                hasLastAttempt -> "Продолжить попытку"
+                                attemptCount > 0 -> "Начать новую попытку"
+                                else -> "Начать попытку"
                             },
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -1124,15 +1148,32 @@ internal fun CdzChoicePanelContent(
                 }
             }
         }
-        error?.let { errorMessage ->
+        val displayedError = attemptError ?: error
+        displayedError?.let { errorMessage ->
             CdzCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(errorMessage, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = onRetry) {
-                        Text("Повторить")
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (attemptError != null && !attemptsExhausted) {
+                            TextButton(onClick = if (hasLastAttempt) onContinue else onStart) {
+                                Text("Повторить")
+                            }
+                        } else if (error != null) {
+                            TextButton(onClick = onRetry) {
+                                Text("Повторить")
+                            }
+                        }
+                        if (onOpenInBrowser != null) {
+                            FilledTonalButton(onClick = onOpenInBrowser, shape = PillShape) {
+                                Text("Открыть в браузере")
+                            }
+                        }
                     }
                 }
             }
@@ -1145,6 +1186,7 @@ private fun GamePanel(
     viewModel: CdzSolveViewModel,
     onFinish: () -> Unit,
     onTimerClick: () -> Unit,
+    onOpenInBrowser: (() -> Unit)? = null,
 ) {
     val listState = rememberLazyListState()
     val scrollState = rememberScrollState()
@@ -1262,6 +1304,7 @@ private fun GamePanel(
                                         onChanged = { next ->
                                             viewModel.updateAnswer(task.id, next)
                                         },
+                                        onOpenInBrowser = onOpenInBrowser,
                                     )
                                 }
                             }
@@ -1355,10 +1398,41 @@ internal fun CdzGameTopStrip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        val fadeStart = listState.canScrollBackward
+        val fadeEnd = listState.canScrollForward
         LazyRow(
             state = listState,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    if (fadeStart || fadeEnd) {
+                        val fadeWidth = 20.dp.toPx().coerceAtMost(size.width * 0.25f)
+                        if (fadeStart) {
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(Color.Transparent, Color.Black),
+                                    startX = 0f,
+                                    endX = fadeWidth,
+                                ),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        }
+                        if (fadeEnd) {
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(Color.Black, Color.Transparent),
+                                    startX = (size.width - fadeWidth).coerceAtLeast(0f),
+                                    endX = size.width,
+                                ),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        }
+                    }
+                },
             horizontalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(end = 4.dp),
         ) {
             items(total) { index ->
                 TaskNumberChip(
@@ -1773,17 +1847,30 @@ private fun NavArrow(
         animationSpec = CdzMotion.effectsFastColor(),
         label = "navArrowFg",
     )
+    val navInteraction = remember { MutableInteractionSource() }
+    val (navShape, navPress) = rememberM3PressMorphShape(
+        interactionSource = navInteraction,
+        baseShape = CircleShape,
+        enabled = enabled
+    )
     Surface(
         onClick = {
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onClick()
         },
+        interactionSource = navInteraction,
         enabled = enabled,
-        shape = CircleShape,
+        shape = navShape,
         color = container,
         contentColor = contentColor,
         modifier = Modifier
             .size(44.dp)
+            .graphicsLayer {
+                val p = navPress.value.coerceIn(0f, 1.15f)
+                val s = 1f - 0.04f * p
+                scaleX = s
+                scaleY = s
+            }
             .semantics { contentDescription = description },
     ) {
         Box(contentAlignment = Alignment.Center) {

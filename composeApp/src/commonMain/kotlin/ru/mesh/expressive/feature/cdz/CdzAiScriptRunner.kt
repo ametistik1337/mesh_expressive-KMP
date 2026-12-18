@@ -162,7 +162,9 @@ internal fun buildCdzPromptText(
 
         val parsedOptions = parseOptions(task.answer)
         when {
-            task.type == "answer/match" -> {
+            task.type == "answer/match" ||
+                task.type == "answer/match/timeline" ||
+                task.type == "answer/match/rebus" -> {
                 val left = parsedOptions.filter { it.source }
                 val right = parsedOptions.filterNot { it.source }
                 sb.append("  Левый столбец:\n")
@@ -198,16 +200,23 @@ internal fun buildCdzPromptText(
             }
             isInlineChoice(task.type) -> {
                 val gaps = parseInlineChoices(task.answer)
-                gaps.forEachIndexed { gIdx, choice ->
-                    sb.append("  Пропуск ").append(gIdx + 1).append(": ")
-                    val optsLine = choice.options.mapIndexed { oIdx, opt ->
-                        "${indexToLetter(oIdx)}) ${optionDesc(opt)}"
-                    }.joinToString(" | ")
-                    sb.append(optsLine).append('\n')
-                }
-                if (mode == CdzPromptMode.SCRIPT) {
-                    val gHints = gaps.indices.joinToString(", ") { "\"${it + 1}\": \"<буква>\"" }
-                    sb.append("  Тип answer: словарь {$gHints}\n")
+                if (gaps.isNotEmpty()) {
+                    gaps.forEachIndexed { gIdx, choice ->
+                        sb.append("  Пропуск ").append(gIdx + 1).append(": ")
+                        val optsLine = choice.options.mapIndexed { oIdx, opt ->
+                            "${indexToLetter(oIdx)}) ${optionDesc(opt)}"
+                        }.joinToString(" | ")
+                        sb.append(optsLine).append('\n')
+                    }
+                    if (mode == CdzPromptMode.SCRIPT) {
+                        val gHints = gaps.indices.joinToString(", ") { "\"${it + 1}\": \"<буква>\"" }
+                        sb.append("  Тип answer: словарь {$gHints}\n")
+                    }
+                } else if (parsedOptions.isNotEmpty()) {
+                    sb.append("  Варианты:\n")
+                    parsedOptions.forEachIndexed { i, opt ->
+                        sb.append("    ").append(indexToLetter(i)).append(") ").append(optionDesc(opt)).append('\n')
+                    }
                 }
             }
             isGapTextInput(task.type) -> {

@@ -47,9 +47,9 @@ data class CdzResultTaskDto(
     @SerialName("id") val id: Long? = null,
     @SerialName("task_order") val taskOrder: Int? = null,
     @SerialName("question_elements") val questionElements: JsonElement? = null,
-    @SerialName("answer") val answer: JsonObject? = null,
-    @SerialName("user_answer") val userAnswer: JsonObject? = null,
-    @SerialName("answer_feedback") val feedback: JsonObject? = null,
+    @SerialName("answer") val answer: JsonElement? = null,
+    @SerialName("user_answer") val userAnswer: JsonElement? = null,
+    @SerialName("answer_feedback") val feedback: JsonElement? = null,
     @SerialName("score") val score: Double? = null,
     @SerialName("max_score") val maxScore: Double? = null,
     @SerialName("status") val status: String? = null
@@ -59,7 +59,7 @@ data class CdzResultTaskDto(
 data class CdzAttemptResultResponse(
     @SerialName("attempt_info") val attemptInfo: CdzAttemptInfoDto? = null,
     @SerialName("results") val results: List<CdzResultGroupDto>? = null,
-    @SerialName("groups_context_info") val groupsContextInfo: JsonObject? = null
+    @SerialName("groups_context_info") val groupsContextInfo: JsonElement? = null
 )
 
 /**

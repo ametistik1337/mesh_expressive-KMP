@@ -10,6 +10,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import ru.mesh.expressive.ui.components.Button
+import ru.mesh.expressive.ui.components.FilledTonalButton
+import ru.mesh.expressive.ui.components.IconButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -338,8 +341,6 @@ fun HomeworkDetailBottomSheet(viewModel: MeshMainViewModel) {
                             normalizedTestMaterials.forEachIndexed { idx, testMat ->
                                 val resolvedEntryId = testMat.homeworkEntryId
                                     ?: hw.homeworkEntryId
-                                    ?: hw.homeworkEntryStudentId
-                                    ?: hw.id.toLongOrNull()
                                 val resolvedMaterialUuid = testMat.materialUuid
                                     ?: hw.materialRefs?.getOrNull(idx)?.uuid
                                     ?: hw.materialRefs?.firstOrNull()?.uuid
@@ -411,12 +412,14 @@ fun HomeworkDetailBottomSheet(viewModel: MeshMainViewModel) {
                                 val directUrl = hw.digitalTestUrl?.takeIf { it.isNotBlank() }
                                 when {
                                     directUrl != null -> {
+                                        val fallbackEntryId = hw.homeworkEntryId
+                                            ?: normalizedTestMaterials.firstOrNull { it.homeworkEntryId != null }?.homeworkEntryId
                                         Button(
                                             onClick = {
                                                 viewModel.openTestExecution(
                                                     url = directUrl,
                                                     title = "${hw.subject}: Тест",
-                                                    homeworkEntryId = hw.homeworkEntryId ?: hw.homeworkEntryStudentId ?: hw.id.toLongOrNull(),
+                                                    homeworkEntryId = fallbackEntryId,
                                                     materialUuid = hw.materialRefs?.firstOrNull()?.uuid,
                                                     lessonId = hw.lessonId
                                                 )
@@ -478,7 +481,8 @@ fun HomeworkDetailBottomSheet(viewModel: MeshMainViewModel) {
                     Spacer(modifier = Modifier.height(12.dp))
                     TeacherAttachmentsSection(
                         files = allTeacherFiles,
-                        viewModel = viewModel
+                        viewModel = viewModel,
+                        lessonId = hw.lessonId
                     )
                 }
 

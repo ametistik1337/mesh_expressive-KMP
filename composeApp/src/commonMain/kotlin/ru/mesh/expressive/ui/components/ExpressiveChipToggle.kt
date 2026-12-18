@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -184,6 +185,16 @@ fun <T> ExpressiveChipSegmentedToggle(
                         label = "chipTextColor"
                     )
 
+                    val segInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    val (segShape, segPress) = rememberM3PressMorphShape(
+                        interactionSource = segInteraction,
+                        baseShape = RoundedCornerShape(9.dp),
+                        pressedCornerRadius = 16.dp
+                    )
+                    val segPressTint = MaterialTheme.colorScheme.onSurface.copy(
+                        alpha = if (isSelected) 0f else 0.07f * segPress.value.coerceIn(0f, 1f)
+                    )
+
                     Box(
                         modifier = Modifier
                             .onGloballyPositioned { coords ->
@@ -193,9 +204,16 @@ fun <T> ExpressiveChipSegmentedToggle(
                                     itemBounds[index] = Pair(x, w)
                                 }
                             }
-                            .clip(RoundedCornerShape(9.dp))
+                            .graphicsLayer {
+                                val p = segPress.value.coerceIn(0f, 1.15f)
+                                val s = 1f - 0.03f * p
+                                scaleX = s
+                                scaleY = s
+                            }
+                            .clip(segShape)
+                            .background(segPressTint, segShape)
                             .clickable(
-                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                interactionSource = segInteraction,
                                 indication = null
                             ) {
                                 if (selectedIndex != index) {

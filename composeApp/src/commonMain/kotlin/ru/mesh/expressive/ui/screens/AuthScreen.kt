@@ -27,6 +27,10 @@ import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import ru.mesh.expressive.ui.components.Button
+import ru.mesh.expressive.ui.components.OutlinedButton
+import ru.mesh.expressive.ui.components.TextButton
+import ru.mesh.expressive.ui.components.IconButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -191,7 +195,7 @@ fun AuthScreen(
                         OAuthWaitingView(
                             isLoading = isOAuthLoading,
                             error = oAuthError,
-                            showInAppWebViewOption = selectedRegion.usesMosRuOAuth || selectedRegion.isGosuslugiProvider,
+                            showInAppWebViewOption = true,
                             onRetry = { viewModel.startOAuthLogin(useEsia = lastUseEsia) },
                             onOpenInAppWebView = {
                                 viewModel.resetOAuthState()
