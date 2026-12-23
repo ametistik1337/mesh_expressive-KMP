@@ -16,6 +16,7 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -707,6 +708,9 @@ object DemoMockDataProvider {
 }
 
 class MeshRepository(val sessionManager: SessionManager) {
+
+    // Cache decoding is JSON-heavy and must never run from the Compose/UI thread.
+    private val cacheScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val _studentProfile = MutableStateFlow(StudentProfile())
     val studentProfile: StateFlow<StudentProfile> = _studentProfile.asStateFlow()
@@ -1901,6 +1905,12 @@ class MeshRepository(val sessionManager: SessionManager) {
     }
 
     fun loadCachedData() {
+        cacheScope.launch {
+            loadCachedDataInternal()
+        }
+    }
+
+    private fun loadCachedDataInternal() {
         val todayDate = KmpDateHelpers.today()
         val todayStr = todayDate.toString()
         val tomorrowStr = todayDate.plus(1, DateTimeUnit.DAY).toString()

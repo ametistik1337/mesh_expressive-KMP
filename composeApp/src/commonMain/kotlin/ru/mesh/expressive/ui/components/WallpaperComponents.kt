@@ -134,22 +134,31 @@ fun Modifier.cardBackdropBlur(
     val bmp = state.bitmap ?: return@composed this
     var posX by remember { mutableFloatStateOf(0f) }
     var posY by remember { mutableFloatStateOf(0f) }
+    var itemSize by remember { mutableStateOf(IntSize.Zero) }
     this
         .onGloballyPositioned { coords ->
             val p = coords.positionInRoot()
             posX = p.x
             posY = p.y
+            itemSize = coords.size
         }
         .clip(shape)
         .drawBehind {
-            drawImage(
-                image = bmp,
-                dstOffset = IntOffset(
-                    x = (-posX).roundToInt(),
-                    y = (-(posY + extraOffsetY())).roundToInt()
-                ),
-                dstSize = IntSize(state.screenWidthPx, state.screenHeightPx)
-            )
+            if (itemSize.width > 0 && itemSize.height > 0) {
+                // The wallpaper bitmap is already rendered at root size. Crop the part
+                // visible under this card instead of drawing the whole screen-sized
+                // bitmap into every card (large GPU overdraw on iOS/Skia).
+                val srcX = posX.roundToInt().coerceIn(0, (state.screenWidthPx - itemSize.width).coerceAtLeast(0))
+                val srcY = (posY + extraOffsetY()).roundToInt()
+                    .coerceIn(0, (state.screenHeightPx - itemSize.height).coerceAtLeast(0))
+                drawImage(
+                    image = bmp,
+                    srcOffset = IntOffset(srcX, srcY),
+                    srcSize = itemSize,
+                    dstOffset = IntOffset.Zero,
+                    dstSize = itemSize
+                )
+            }
             if (state.dimColor.alpha > 0f) {
                 drawRect(state.dimColor)
             }

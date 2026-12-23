@@ -13,7 +13,7 @@ on:
 
 jobs:
   build-ipa:
-    runs-on: macos-15-intel
+    runs-on: macos-latest
     timeout-minutes: 90
     permissions:
       contents: write
@@ -50,15 +50,11 @@ jobs:
           echo 'Xcode with the iOS 26 SDK is required for Liquid Glass.' >&2
           exit 1
 
-      - name: Build ComposeApp Framework (iosArm64)
+      - name: Build ComposeApp Release Framework (iosArm64)
         run: |
           BUILT_PRODUCTS_DIR="$PWD/iosApp/build" CONTENTS_FOLDER_PATH=resources \
             PLATFORM_NAME=iphoneos ARCHS=arm64 ./gradlew \
-            :composeApp:linkDebugFrameworkIosArm64 :composeApp:syncComposeResourcesForIos --no-daemon
-          mkdir -p composeApp/build/bin/iosArm64/releaseFramework
-          rm -rf composeApp/build/bin/iosArm64/releaseFramework/ComposeApp.framework
-          cp -R composeApp/build/bin/iosArm64/debugFramework/ComposeApp.framework \
-            composeApp/build/bin/iosArm64/releaseFramework/ComposeApp.framework
+            :composeApp:linkReleaseFrameworkIosArm64 :composeApp:syncComposeResourcesForIos --no-daemon
           test -n "$(find iosApp/build/resources/compose-resources -type f -name '*.ttf' -print -quit)"
 
       - name: Sync iOS Version Metadata

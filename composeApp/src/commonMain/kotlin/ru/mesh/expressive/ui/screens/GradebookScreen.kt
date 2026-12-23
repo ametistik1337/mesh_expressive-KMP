@@ -284,7 +284,13 @@ fun GradebookContent(
                                 GradebookDiplomaCard(diploma = diploma)
                             }
                         }
-                        itemsIndexed(forms) { idx, form ->
+                        itemsIndexed(
+                            items = forms,
+                            key = { _, form ->
+                                "gia_${form.subjectId}_${form.subjectName}_${form.examDate}"
+                            },
+                            contentType = { _, _ -> "gia_form" }
+                        ) { idx, form ->
                             GradebookGiaFormRow(
                                 form = form,
                                 index = idx,
@@ -322,8 +328,9 @@ fun GradebookContent(
                             itemsIndexed(
                                 items = subjects,
                                 key = { idx, subj ->
-                                    "${activeSemester?.attestationPeriodsId}_${form.attestationFormName}_${subj.subjectId}_${idx}"
-                                }
+                                    "${activeSemester?.attestationPeriodsId}_${form.attestationFormName}_${subj.subjectId}_${subj.subjectName}"
+                                },
+                                contentType = { _, _ -> "gradebook_subject" }
                             ) { idx, subj ->
                                 GradebookSubjectRow(
                                     subject = subj,

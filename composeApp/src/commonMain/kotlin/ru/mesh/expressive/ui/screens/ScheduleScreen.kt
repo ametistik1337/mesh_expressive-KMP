@@ -714,7 +714,11 @@ fun ScheduleScreen(viewModel: MeshMainViewModel) {
             } else {
                 itemsIndexed(
                     items = lessons,
-                    key = { index, it -> "${index}_${it.id.ifBlank { "${selectedDayIndex}_${it.lessonNumber}_${it.startTime}_${it.subject}" }}" },
+                    key = { _, it ->
+                        it.id.ifBlank {
+                            "${selectedDayIndex}_${it.lessonNumber}_${it.startTime}_${it.subject}"
+                        }
+                    },
                     contentType = { _, _ -> "lesson" }
                 ) { _, lesson ->
                     DetailedLessonCard(

@@ -1083,7 +1083,10 @@ fun MeshMainApp(
                             if (currentTab in dockTabs) {
                                 HorizontalPager(
                                     state = pagerState,
-                                    beyondViewportPageCount = 3,
+                                    // Keep only the adjacent page composed. The dock screens contain
+                                    // expensive cards, images and blur effects; precomposing three
+                                    // pages makes tab changes compete with scrolling on iOS.
+                                beyondViewportPageCount = 1,
                                     userScrollEnabled = !isDashboardEditMode && !isDesktop,
                                     modifier = Modifier.fillMaxSize()
                                 ) { page ->

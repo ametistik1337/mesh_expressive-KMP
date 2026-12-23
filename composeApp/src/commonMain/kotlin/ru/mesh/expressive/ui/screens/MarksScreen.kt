@@ -558,7 +558,7 @@ fun MarksScreen(viewModel: MeshMainViewModel) {
                 } else if (viewMode == MarksViewMode.BY_SUBJECT) {
                     itemsIndexed(
                         items = filteredSubjectSummaries,
-                        key = { index, it -> "${index}_${it.subjectId}_${it.subject}" },
+                        key = { _, it -> "${it.subjectId}_${it.subject}" },
                         contentType = { _, _ -> "subject" }
                     ) { _, subject ->
                         SubjectMarksCard(
