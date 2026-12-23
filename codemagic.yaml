@@ -1,0 +1,98 @@
+workflows:
+  ios-release-unsigned:
+    name: Mesh Expressive iOS Release (unsigned IPA)
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+
+    environment:
+      xcode: latest
+
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+      cancel_previous_builds: true
+
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen || brew upgrade xcodegen
+
+      - name: Build ComposeApp Release framework
+        script: |
+          export JAVA_TOOL_OPTIONS="-Xmx8g -XX:MaxMetaspaceSize=1g"
+          export GRADLE_OPTS="-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+
+          BUILT_PRODUCTS_DIR="$CM_BUILD_DIR/iosApp/build" \
+          CONTENTS_FOLDER_PATH=resources \
+          PLATFORM_NAME=iphoneos \
+          ARCHS=arm64 \
+          ./gradlew \
+            :composeApp:linkReleaseFrameworkIosArm64 \
+            :composeApp:syncComposeResourcesForIos \
+            --no-daemon --console=plain
+
+          test -d composeApp/build/bin/iosArm64/releaseFramework/ComposeApp.framework
+          test -n "$(find iosApp/build/resources/compose-resources -type f -name '*.ttf' -print -quit)"
+
+      - name: Sync iOS version metadata
+        script: |
+          VERSION=$(sed -n 's/.*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' composeApp/build.gradle.kts | head -n1)
+          VERSION_CODE=$(sed -n 's/.*versionCode[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' composeApp/build.gradle.kts | head -n1)
+          test -n "$VERSION"
+          test -n "$VERSION_CODE"
+
+          VERSION="$VERSION" VERSION_CODE="$VERSION_CODE" python3 - <<'PY'
+          import os
+          import plistlib
+
+          path = "iosApp/iosApp/Info.plist"
+          with open(path, "rb") as f:
+              data = plistlib.load(f)
+          data["CFBundleShortVersionString"] = os.environ["VERSION"]
+          data["CFBundleVersion"] = os.environ["VERSION_CODE"]
+          data["CFBundleDisplayName"] = "МЭШ Expressive"
+          with open(path, "wb") as f:
+              plistlib.dump(data, f, sort_keys=False)
+          PY
+
+      - name: Generate Xcode project
+        script: |
+          cd iosApp
+          xcodegen generate
+
+      - name: Archive unsigned iOS Release app
+        script: |
+          xcodebuild archive \
+            -project iosApp/MeshExpressive.xcodeproj \
+            -scheme MeshExpressive \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -archivePath "$CM_BUILD_DIR/iosApp/build/MeshExpressive.xcarchive" \
+            MARKETING_VERSION="$(sed -n 's/.*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' composeApp/build.gradle.kts | head -n1)" \
+            CURRENT_PROJECT_VERSION="$(sed -n 's/.*versionCode[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' composeApp/build.gradle.kts | head -n1)" \
+            PRODUCT_BUNDLE_IDENTIFIER="ru.mesh.expressive" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package unsigned IPA
+        script: |
+          APP="$CM_BUILD_DIR/iosApp/build/MeshExpressive.xcarchive/Products/Applications/MeshExpressive.app"
+          IPA_DIR="$CM_BUILD_DIR/build/ipa"
+          IPA="$CM_BUILD_DIR/build/MeshExpressive-unsigned.ipa"
+
+          test -d "$APP"
+          rm -rf "$IPA_DIR" "$IPA"
+          mkdir -p "$IPA_DIR/Payload"
+          cp -R "$APP" "$IPA_DIR/Payload/MeshExpressive.app"
+          (cd "$IPA_DIR" && zip -qry "$IPA" Payload)
+          shasum -a 256 "$IPA" | tee "$IPA.sha256"
+
+    artifacts:
+      - build/MeshExpressive-unsigned.ipa
+      - build/MeshExpressive-unsigned.ipa.sha256
