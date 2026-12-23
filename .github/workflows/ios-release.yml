@@ -51,6 +51,11 @@ jobs:
           exit 1
 
       - name: Build ComposeApp Release Framework (iosArm64)
+        env:
+          # Kotlin/Native Release LTO needs more heap than the default Gradle
+          # configuration when linking the full Compose framework.
+          JAVA_TOOL_OPTIONS: "-Xmx8g -XX:MaxMetaspaceSize=1g"
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
         run: |
           BUILT_PRODUCTS_DIR="$PWD/iosApp/build" CONTENTS_FOLDER_PATH=resources \
             PLATFORM_NAME=iphoneos ARCHS=arm64 ./gradlew \
